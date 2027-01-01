@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Maximize2,
   Minimize2,
@@ -55,7 +55,8 @@ export default function JapamalaPage() {
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unsyncedTapsRef = useRef(0);
 
-  const activeMantra = mantra === 'Custom Mantra...' ? customMantra.trim() || 'Om Namah Shivaya' : mantra;
+  const activeMantra =
+    mantra === 'Custom Mantra...' ? customMantra.trim() || 'Om Namah Shivaya' : mantra;
 
   useCompanionPageContext({
     page: 'japamala',
@@ -63,6 +64,22 @@ export default function JapamalaPage() {
     beadCount: bead,
     completedMalas: malas,
   });
+
+  // Precompute 108 bead coordinates on the circular mala
+  const beads = useMemo(() => {
+    const cx = 160;
+    const cy = 160;
+    const r = 132;
+    return Array.from({ length: BEADS_PER_MALA }, (_, i) => {
+      const angle = (i / BEADS_PER_MALA) * Math.PI * 2 - Math.PI / 2;
+      return {
+        index: i + 1,
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+        isMajor: (i + 1) % 27 === 0,
+      };
+    });
+  }, []);
 
   const pushToServer = useCallback((payload: MalaSession, useBeacon = false) => {
     const body = JSON.stringify(payload);
@@ -84,27 +101,28 @@ export default function JapamalaPage() {
     const sid = `mala_${today}`;
     setSessionId(sid);
 
-    // Load local prefs
     try {
       const savedPrefs = localStorage.getItem('nd_japamala_prefs');
       if (savedPrefs) {
-        const p = JSON.parse(savedPrefs) as { goal?: number; mantra?: string; customMantra?: string; soundOn?: boolean };
+        const p = JSON.parse(savedPrefs) as {
+          goal?: number;
+          mantra?: string;
+          customMantra?: string;
+          soundOn?: boolean;
+        };
         if (typeof p.goal === 'number') setGoal(p.goal);
         if (p.mantra) setMantra(p.mantra);
         if (p.customMantra) setCustomMantra(p.customMantra);
         if (typeof p.soundOn === 'boolean') setSoundOn(p.soundOn);
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
 
-    // Load server goal if authenticated
     fetch('/api/japamala/goals')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && data.goal) {
-          if (data.goal.daily_malas) setGoal(data.goal.daily_malas);
-        }
+        if (data?.goal?.daily_malas) setGoal(data.goal.daily_malas);
       })
       .catch(() => undefined);
 
@@ -114,9 +132,8 @@ export default function JapamalaPage() {
       if (todayRec) {
         setBead(todayRec.beadCount % BEADS_PER_MALA);
         setMalas(todayRec.completedMalas);
-        if (MANTRAS.includes(todayRec.mantraName)) {
-          setMantra(todayRec.mantraName);
-        } else {
+        if (MANTRAS.includes(todayRec.mantraName)) setMantra(todayRec.mantraName);
+        else {
           setMantra('Custom Mantra...');
           setCustomMantra(todayRec.mantraName);
         }
@@ -125,7 +142,6 @@ export default function JapamalaPage() {
     };
     load();
 
-    // Flush unsynced taps safely on tab hide or unload (prevents data loss while avoiding 108 POSTs/mala)
     const flushOnHide = () => {
       if (unsyncedTapsRef.current > 0 && latestPayloadRef.current) {
         pushToServer(latestPayloadRef.current, true);
@@ -141,7 +157,6 @@ export default function JapamalaPage() {
     };
   }, [pushToServer]);
 
-  // Persist prefs & sync goal to backend when changed
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -153,13 +168,14 @@ export default function JapamalaPage() {
     }
   }, [goal, mantra, customMantra, soundOn]);
 
-  // Optional Screen Wake Lock in Zen Mode
   useEffect(() => {
     if (!zenMode || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
     let lock: { release: () => Promise<void> } | null = null;
     (navigator as unknown as { wakeLock: { request: (t: string) => Promise<{ release: () => Promise<void> }> } })
       .wakeLock.request('screen')
-      .then((l) => { lock = l; })
+      .then((l) => {
+        lock = l;
+      })
       .catch(() => undefined);
     return () => {
       lock?.release().catch(() => undefined);
@@ -178,8 +194,6 @@ export default function JapamalaPage() {
         sessionDate: new Date().toISOString().slice(0, 10),
       };
       latestPayloadRef.current = payload;
-
-      // Always write immediately to local IndexedDB (0 network cost, offline-safe)
       await idbPut('japamala_sessions', payload);
 
       unsyncedTapsRef.current += 1;
@@ -204,9 +218,7 @@ export default function JapamalaPage() {
     lastTapRef.current = now;
     setConfirmReset(false);
 
-    if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate(15);
-    }
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(15);
 
     if (bead + 1 >= BEADS_PER_MALA) {
       const nextMalas = malas + 1;
@@ -216,9 +228,7 @@ export default function JapamalaPage() {
       setSumeruBanner(true);
       setTimeout(() => setSumeruBanner(false), 3600);
       if (soundOn) playTempleBell();
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate([40, 60, 40]);
-      }
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([40, 60, 40]);
       persistBatched(0, nextMalas, activeMantra, true);
     } else {
       const nextBead = bead + 1;
@@ -228,7 +238,6 @@ export default function JapamalaPage() {
     }
   }, [bead, malas, soundOn, activeMantra, persistBatched]);
 
-  // Keyboard Space/Enter shortcut in Zen mode or focused page
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -272,161 +281,270 @@ export default function JapamalaPage() {
     persistBatched(0, malas, activeMantra, true);
   };
 
-  const pct = Math.min(100, (bead / BEADS_PER_MALA) * 100);
-  const radius = 112;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (pct / 100) * circumference;
+  const malaRing = (
+    <button
+      type="button"
+      onClick={handleCount}
+      aria-label={`Count bead. Currently ${bead} of 108.`}
+      className={`relative w-[300px] h-[300px] sm:w-[360px] sm:h-[360px] rounded-full active:scale-[0.985] transition-transform flex flex-col items-center justify-center select-none ${
+        zenMode
+          ? 'bg-[#1b1612] border border-[#d4a853]/30 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.8)]'
+          : 'bg-bg-elevated border border-border-subtle shadow-[0_24px_60px_-24px_rgba(29,23,19,0.18)]'
+      }`}
+    >
+      <svg
+        className="absolute inset-0 w-full h-full"
+        viewBox="0 0 320 320"
+        aria-hidden="true"
+      >
+        {/* Subtle linking cord */}
+        <circle
+          cx="160"
+          cy="160"
+          r="132"
+          fill="none"
+          stroke={zenMode ? 'rgba(212,168,83,0.18)' : 'var(--border-subtle)'}
+          strokeWidth="1"
+        />
+        {/* 108 Individual Beads */}
+        {beads.map((b) => {
+          const counted = b.index <= bead;
+          const isCurrent = b.index === bead;
+          return (
+            <circle
+              key={b.index}
+              cx={b.x}
+              cy={b.y}
+              r={isCurrent ? 4.4 : b.isMajor ? 3.5 : 2.5}
+              fill={
+                counted
+                  ? zenMode
+                    ? '#d4a853'
+                    : 'var(--accent-primary)'
+                  : zenMode
+                    ? 'rgba(245,239,230,0.22)'
+                    : 'var(--border-strong)'
+              }
+              style={{ transition: 'fill 160ms ease, r 160ms ease' }}
+            />
+          );
+        })}
+        {/* Prominent Sumeru Crown Bead at 12 o'clock */}
+        <circle
+          cx="160"
+          cy="16"
+          r="6.5"
+          fill={zenMode ? '#e5be6d' : 'var(--accent-gold)'}
+          stroke={zenMode ? '#1b1612' : 'var(--bg-elevated)'}
+          strokeWidth="2"
+        />
+      </svg>
 
-  const containerCls = zenMode
-    ? 'fixed inset-0 z-50 bg-bg-page flex flex-col items-center justify-center p-6 text-center space-y-6'
-    : 'max-w-xl mx-auto py-4 space-y-6 text-center';
+      <span
+        className={`text-[10px] uppercase tracking-[0.24em] mb-1 ${
+          zenMode ? 'text-[#b5a48e]' : 'text-text-muted'
+        }`}
+      >
+        Tap or Press Space
+      </span>
+      <span
+        data-testid="japamala-count"
+        className={`font-display text-7xl sm:text-8xl font-semibold leading-none tabular-nums ${
+          zenMode ? 'text-[#f5efe6]' : 'text-text-primary'
+        }`}
+      >
+        {bead}
+      </span>
+      <span
+        className={`text-xs mt-2 ${zenMode ? 'text-[#c4b49f]' : 'text-text-secondary'}`}
+      >
+        of 108 beads
+      </span>
+    </button>
+  );
+
+  if (zenMode) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[#130f0c] text-[#f5efe6] flex flex-col items-center justify-center p-6 text-center space-y-8">
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-[0.28em] text-[#d4a853]">
+            {dict.japamala.eyebrow}
+          </p>
+          <p className="font-display text-2xl text-[#f5efe6]">{activeMantra}</p>
+        </div>
+        {malaRing}
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
+          >
+            <Undo2 className="w-3.5 h-3.5" /> Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => setSoundOn((v) => !v)}
+            aria-label={soundOn ? 'Mute bead chimes' : 'Enable bead chimes'}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
+          >
+            {soundOn ? <Volume2 className="w-3.5 h-3.5 text-[#d4a853]" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {soundOn ? 'Chime On' : 'Muted'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setZenMode(false)}
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#d4a853] text-[#161210] text-xs font-semibold"
+          >
+            <Minimize2 className="w-3.5 h-3.5" /> Exit Zen
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={containerCls}>
-      <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.22em] text-accent-sandalwood">{dict.japamala.eyebrow}</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.japamala.title}</h1>
-        {zenMode && <p className="text-sm text-text-secondary font-serif">{activeMantra}</p>}
-      </div>
-
-      {!zenMode && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <select
-            aria-label="Select mantra"
-            value={mantra}
-            onChange={(e) => setMantra(e.target.value)}
-            className="px-4 py-2 rounded-full border border-border-subtle bg-bg-elevated text-sm"
-          >
-            {MANTRAS.map((m) => (
-              <option key={m} value={m}>{m}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Daily mala goal"
-            value={goal}
-            onChange={(e) => handleGoalChange(Number(e.target.value))}
-            className="px-3 py-2 rounded-full border border-border-subtle bg-bg-elevated text-xs"
-          >
-            {[1, 2, 3, 5, 11, 21].map((g) => (
-              <option key={g} value={g}>Goal: {g} Mala{g > 1 ? 's' : ''}</option>
-            ))}
-          </select>
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-6">
+        <div className="space-y-2">
+          <p className="editorial-eyebrow">{dict.japamala.eyebrow}</p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-text-primary">
+            {dict.japamala.title}
+          </h1>
         </div>
-      )}
-
-      {!zenMode && mantra === 'Custom Mantra...' && (
-        <input
-          type="text"
-          value={customMantra}
-          onChange={(e) => setCustomMantra(e.target.value)}
-          placeholder="Type your sacred mantra..."
-          aria-label="Custom mantra"
-          className="w-full max-w-sm mx-auto px-4 py-2 rounded-full border border-border-subtle bg-bg-elevated text-sm text-center"
-        />
-      )}
+        <button
+          type="button"
+          onClick={() => setZenMode(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-strong text-xs font-medium text-text-primary hover:border-accent-gold transition-colors"
+        >
+          <Maximize2 className="w-3.5 h-3.5 text-accent-gold" /> Zen Mode
+        </button>
+      </div>
 
       {sumeruBanner && (
         <div
           role="status"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-gold/20 border border-accent-gold text-sm font-medium"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-accent-gold/15 border border-accent-gold text-sm font-medium text-text-primary"
         >
           <Sparkles className="w-4 h-4 text-accent-saffron" />
-          Sumeru Complete — {malas} Mala{malas > 1 ? 's' : ''} Completed Today!
+          Sumeru Complete — {malas} Mala{malas > 1 ? 's' : ''} Completed Today
         </div>
       )}
 
-      {/* Tactile 108-Bead Circular Counter */}
-      <div className="flex justify-center py-2">
-        <button
-          type="button"
-          onClick={handleCount}
-          aria-label={`Count bead. Currently ${bead} of 108.`}
-          className="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full bg-bg-elevated border border-border-subtle shadow-sanctuary active:scale-[0.98] transition-transform flex flex-col items-center justify-center select-none"
-        >
-          <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 260 260" aria-hidden="true">
-            <circle cx="130" cy="130" r={radius} fill="none" stroke="var(--border-subtle)" strokeWidth="8" />
-            <circle
-              cx="130"
-              cy="130"
-              r={radius}
-              fill="none"
-              stroke="var(--accent-saffron)"
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              style={{ transition: 'stroke-dashoffset 180ms ease' }}
-            />
-          </svg>
-          <span className="text-xs uppercase tracking-[0.2em] text-text-muted">Tap or Press Space</span>
-          <span className="font-display text-6xl sm:text-7xl font-semibold text-text-primary tabular-nums" data-testid="japamala-count">
-            {bead}
-          </span>
-          <span className="text-xs text-text-secondary">of 108 beads</span>
-        </button>
-      </div>
-
-      {/* Controls */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <button
-          type="button"
-          onClick={handleUndo}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
-        >
-          <Undo2 className="w-3.5 h-3.5" /> Undo
-        </button>
-        <button
-          type="button"
-          onClick={() => setSoundOn((v) => !v)}
-          aria-label={soundOn ? 'Mute bead chimes' : 'Enable bead chimes'}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
-        >
-          {soundOn ? <Volume2 className="w-3.5 h-3.5 text-accent-gold" /> : <VolumeX className="w-3.5 h-3.5" />}
-          {soundOn ? 'Chime On' : 'Muted'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setZenMode((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
-        >
-          {zenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          {zenMode ? 'Exit Zen' : 'Zen Mode'}
-        </button>
-        <button
-          type="button"
-          onClick={handleReset}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs ${
-            confirmReset
-              ? 'border-red-500 bg-red-600 text-white'
-              : 'border-border-subtle bg-bg-surface hover:border-accent-primary'
-          }`}
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          {confirmReset ? 'Tap Again to Reset' : 'Reset Mala'}
-        </button>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-3 text-center w-full max-w-lg">
-        <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
-          <span className="block text-xs text-text-muted">Today&apos;s Malas</span>
-          <span className="font-display text-2xl font-semibold">{malas} / {goal}</span>
+      {/* Asymmetric Desktop Layout: Left 108-Bead Instrument / Right Sadhana Ledger */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="lg:col-span-7 flex flex-col items-center gap-6">
+          {malaRing}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
+            >
+              <Undo2 className="w-3.5 h-3.5" /> Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => setSoundOn((v) => !v)}
+              aria-label={soundOn ? 'Mute bead chimes' : 'Enable bead chimes'}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
+            >
+              {soundOn ? <Volume2 className="w-3.5 h-3.5 text-accent-gold" /> : <VolumeX className="w-3.5 h-3.5" />}
+              {soundOn ? 'Chime On' : 'Muted'}
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs transition-colors ${
+                confirmReset
+                  ? 'border-red-500 bg-red-600 text-white'
+                  : 'border-border-subtle text-text-secondary hover:border-accent-primary hover:text-accent-primary'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {confirmReset ? 'Tap Again to Reset' : 'Reset Mala'}
+            </button>
+          </div>
         </div>
-        <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
-          <span className="block text-xs text-text-muted">Total Beads</span>
-          <span className="font-display text-2xl font-semibold">{malas * 108 + bead}</span>
-        </div>
-        <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4">
-          <span className="block text-xs text-text-muted">Recorded Malas</span>
-          <span className="font-display text-2xl font-semibold">{totalHistoryMalas}</span>
+
+        {/* Right Hairline-Ruled Mantra & Progress Ledger */}
+        <div className="lg:col-span-5 space-y-7">
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="japa-mantra" className="editorial-eyebrow block mb-1.5">
+                Active Mantra
+              </label>
+              <select
+                id="japa-mantra"
+                aria-label="Select mantra"
+                value={mantra}
+                onChange={(e) => setMantra(e.target.value)}
+                className="w-full py-2.5 bg-transparent border-b border-border-strong focus:border-accent-primary text-base font-display font-semibold text-text-primary focus:outline-none"
+              >
+                {MANTRAS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {mantra === 'Custom Mantra...' && (
+              <input
+                type="text"
+                value={customMantra}
+                onChange={(e) => setCustomMantra(e.target.value)}
+                placeholder="Type your sacred mantra..."
+                aria-label="Custom mantra"
+                className="w-full py-2 bg-transparent border-b border-border-strong text-sm text-text-primary focus:outline-none"
+              />
+            )}
+
+            <div>
+              <label htmlFor="japa-goal" className="editorial-eyebrow block mb-1.5">
+                Daily Mala Goal
+              </label>
+              <select
+                id="japa-goal"
+                aria-label="Daily mala goal"
+                value={goal}
+                onChange={(e) => handleGoalChange(Number(e.target.value))}
+                className="w-full py-2.5 bg-transparent border-b border-border-strong focus:border-accent-primary text-sm text-text-primary focus:outline-none"
+              >
+                {[1, 2, 3, 5, 11, 21].map((g) => (
+                  <option key={g} value={g}>
+                    Goal: {g} Mala{g > 1 ? 's' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <dl className="divide-y divide-border-subtle border-y border-border-subtle">
+            <div className="py-4 flex items-baseline justify-between">
+              <dt className="text-xs uppercase tracking-[0.16em] text-text-muted">Today&apos;s Malas</dt>
+              <dd className="font-display text-3xl font-semibold text-text-primary tabular-nums">
+                {malas} <span className="text-lg text-text-muted">/ {goal}</span>
+              </dd>
+            </div>
+            <div className="py-4 flex items-baseline justify-between">
+              <dt className="text-xs uppercase tracking-[0.16em] text-text-muted">Total Beads</dt>
+              <dd className="font-display text-3xl font-semibold text-text-primary tabular-nums">
+                {malas * 108 + bead}
+              </dd>
+            </div>
+            <div className="py-4 flex items-baseline justify-between">
+              <dt className="text-xs uppercase tracking-[0.16em] text-text-muted">Recorded Malas</dt>
+              <dd className="font-display text-3xl font-semibold text-text-primary tabular-nums">
+                {totalHistoryMalas}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="text-xs text-text-muted leading-relaxed">
+            Every bead saves immediately to offline IndexedDB and syncs cleanly in batches of 18 beads, on Sumeru completion, or when closing the tab.
+          </p>
         </div>
       </div>
-
-      {!zenMode && (
-        <p className="text-xs text-text-muted">
-          Saved instantaneously offline in IndexedDB; synced in smart batches (every 18 beads, on Sumeru completion, or when closing).
-        </p>
-      )}
     </div>
   );
 }

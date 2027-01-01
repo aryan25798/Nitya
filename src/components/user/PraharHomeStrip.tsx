@@ -16,14 +16,6 @@ const WEEKDAY_PRAYERS: Record<number, { deity: string; slug: string; title: stri
   6: { deity: 'Hanuman / Shani', slug: 'hanuman-chalisa', title: 'Hanuman Chalisa' },
 };
 
-function getPraharGreeting(hour: number): { sanskrit: string; label: string } {
-  if (hour >= 4 && hour < 6) return { sanskrit: 'ब्रह्म मुहूर्त', label: 'Brahma Muhurta • Quiet dawn' };
-  if (hour >= 6 && hour < 12) return { sanskrit: 'शुभ प्रभात', label: 'Pratah • Morning Sandhya' };
-  if (hour >= 12 && hour < 17) return { sanskrit: 'शुभ दोपहर', label: 'Madhyahna • Midday stillness' };
-  if (hour >= 17 && hour < 21) return { sanskrit: 'शुभ संध्या', label: 'Sandhya • Evening Aarti' };
-  return { sanskrit: 'शुभ रात्रि', label: 'Ratri • Night Contemplation' };
-}
-
 export default function PraharHomeStrip() {
   const { dict } = useLanguage();
   const [greeting, setGreeting] = useState({ sanskrit: 'शुभ प्रभात', label: dict.home.praharMorning });
@@ -72,66 +64,69 @@ export default function PraharHomeStrip() {
         setRoutineCount(rts.length);
       })
       .catch(() => undefined);
-  }, [dict.home.praharDawn, dict.home.praharMorning, dict.home.praharMidday, dict.home.praharEvening, dict.home.praharNight]);
+  }, [
+    dict.home.praharDawn,
+    dict.home.praharMorning,
+    dict.home.praharMidday,
+    dict.home.praharEvening,
+    dict.home.praharNight,
+  ]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <p className="uppercase tracking-[0.2em] text-accent-sandalwood font-medium">
+        <p className="uppercase tracking-[0.22em] text-accent-sandalwood font-medium">
           {greeting.sanskrit} • {greeting.label}
         </p>
         {savedCity && (
-          <Link href="/panchang" className="text-text-muted hover:text-accent-primary">
+          <Link href="/panchang" className="text-text-muted hover:text-accent-primary transition-colors">
             {dict.home.savedCity}: {savedCity} →
           </Link>
         )}
       </div>
 
-      {/* Personal Sadhana Resume Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Card-Free Inline Sadhana Status Bar */}
+      <div className="border-y border-border-subtle/80 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
         <Link
           href={lastRead ? `/reader/${lastRead.scriptureSlug}` : `/reader/${weekdayRec.slug}`}
-          className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-3 flex items-center gap-3 hover:border-accent-gold transition"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors min-w-0"
         >
-          <BookOpen className="w-4 h-4 text-accent-primary shrink-0" />
-          <div className="min-w-0">
-            <span className="block text-[10px] uppercase tracking-wider text-text-muted">
-              {lastRead ? dict.home.resumeReading : weekdayRec.deity}
-            </span>
-            <span className="block text-sm font-medium text-text-primary truncate">
+          <BookOpen className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+          <span className="truncate">
+            <span className="text-text-muted">{lastRead ? dict.home.resumeReading : weekdayRec.deity}:</span>{' '}
+            <strong className="font-medium text-text-primary">
               {lastRead ? lastRead.title : weekdayRec.title}
-            </span>
-          </div>
+            </strong>
+          </span>
         </Link>
+
+        <span aria-hidden="true" className="hidden sm:inline text-border-strong">•</span>
 
         <Link
           href="/japamala"
-          className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-3 flex items-center gap-3 hover:border-accent-gold transition"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors"
         >
-          <CircleDot className="w-4 h-4 text-accent-saffron shrink-0" />
-          <div>
-            <span className="block text-[10px] uppercase tracking-wider text-text-muted">{dict.home.todaysJapa}</span>
-            <span className="block text-sm font-medium text-text-primary">
-              {todayMalas} {dict.home.malasCompleted}
-            </span>
-          </div>
+          <CircleDot className="w-3.5 h-3.5 text-accent-saffron shrink-0" />
+          <span>
+            <strong className="font-medium text-text-primary tabular-nums">{todayMalas}</strong>{' '}
+            {dict.home.malasCompleted}
+          </span>
         </Link>
+
+        <span aria-hidden="true" className="hidden sm:inline text-border-strong">•</span>
 
         <Link
           href="/nitya"
-          className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-3 flex items-center gap-3 hover:border-accent-gold transition"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors"
         >
           {routineCount > 0 ? (
-            <Flame className="w-4 h-4 text-accent-gold shrink-0" />
+            <Flame className="w-3.5 h-3.5 text-accent-gold shrink-0" />
           ) : (
-            <Sparkles className="w-4 h-4 text-accent-gold shrink-0" />
+            <Sparkles className="w-3.5 h-3.5 text-accent-gold shrink-0" />
           )}
-          <div>
-            <span className="block text-[10px] uppercase tracking-wider text-text-muted">{dict.nav.nitya}</span>
-            <span className="block text-sm font-medium text-text-primary">
-              {routineCount > 0 ? `${routineCount} ${dict.home.savedRoutines}` : dict.home.startRoutine}
-            </span>
-          </div>
+          <span className="font-medium text-text-primary">
+            {routineCount > 0 ? `${routineCount} ${dict.home.savedRoutines}` : dict.home.startRoutine}
+          </span>
         </Link>
       </div>
     </div>

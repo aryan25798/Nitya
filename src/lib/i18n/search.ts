@@ -81,6 +81,14 @@ const TERM_EXPANSIONS: Array<[RegExp, string[]]> = [
   [/शिवरात्रि|महाशिवरात्रि|shivratri/i, ['shivratri']],
   [/दीपावली|दिवाली|diwali|deepawali/i, ['diwali']],
   [/नवरात्रि|navratri/i, ['navratri']],
+  [/दुर्गा\s*सप्तशती|दुर्गासप्तशती|देवी\s*माहात्म्य|देवीमाहात्म्यम्?|चण्डी\s*पाठ|चंडी\s*पाठ|durga\s*saptash?ati|devi\s*mahatmya|chandi\s*path/i, ['durga', 'saptashati', 'devi', 'mahatmya', 'chandi']],
+  [/दुर्गा|durga/i, ['durga']],
+  [/सप्तशती|saptash?ati/i, ['saptashati']],
+  [/देवी|माहात्म्य|devi|mahatmya/i, ['devi', 'mahatmya']],
+  [/चण्डी|चंडी|chandi/i, ['chandi']],
+  [/विष्णु\s*सहस्रनाम|vishnu\s*sahasrana+m/i, ['vishnu', 'sahasranama']],
+  [/सुन्दरकाण्ड|सुंदरकांड|sundar\s*ka+nd/i, ['sundarkand', 'ram']],
+  [/ललिता\s*सहस्रनाम|lalita\s*sahasrana+m/i, ['lalita', 'sahasranama']],
 ];
 
 export interface NormalizedSearchQuery {

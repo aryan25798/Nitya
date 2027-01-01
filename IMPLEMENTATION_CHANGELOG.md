@@ -76,3 +76,56 @@
 - `RESPONSIVENESS_TEST_REPORT.md`
 - `REGRESSION_TEST_REPORT.md`
 - `IMPLEMENTATION_CHANGELOG.md`
+
+
+---
+
+## Full-Platform UI/UX Transformation (Dual-Portal Redesign)
+
+*Status: Verified locally (`typecheck`, Vitest 66/66, `next build` 59/59, Playwright 17/17 + 16-viewport visual QA). Not yet pushed or deployed.*
+
+### Added Files
+- `src/config/brand.ts` — centralized `BRAND_CONFIG` and `BRAND_ASSET_REGISTRY` (strict real logo policy)
+- `src/components/ui/BrandMark.tsx` — typographic NityaDham wordmark (`user` / `admin` variants, `compact` mode)
+- `src/components/ui/BrandLogos.tsx` — official 4-color `GoogleBrandMark` SVG + typographic `ProviderBadge`
+- `src/components/ui/Primitives.tsx` — shared `PageHeader`, `StatusBadge`, `EmptyState`, `LoadingSkeleton`
+- `tests/e2e/visual-qa-16vp.spec.ts` — 16-viewport (`320px–2560px`) responsive & screenshot QA spec
+
+### Modified Files
+- **Design System**: `tailwind.config.ts`, `src/app/globals.css` (Warm Ivory/Parchment Day mode, Temple Stone Evening mode, scoped `.admin-portal` Warm Obsidian & Antique Brass theme)
+- **User Portal**: `src/components/user/UserShell.tsx` (collapsible Sanctuary Rail + dynamic `/reader/*` breadcrumb), `src/app/(public)/layout.tsx` (responsive header compaction), `src/app/(public)/login/page.tsx`, `src/app/(public)/register/page.tsx`, `src/app/(user)/page.tsx` (`.manuscript-frame`), `src/app/(user)/reader/[slug]/page.tsx` (reading progress bar + Focus Reading toggle)
+- **Superadmin Portal**: `src/components/admin/AdminShell.tsx`, `src/app/(superadmin)/superadmin/login/page.tsx` (corner language selector, full tagline), `src/app/(superadmin)/superadmin/(protected)/page.tsx` (8 clickable KPI `<Link>` cards), `scriptures/page.tsx`, `users/page.tsx`, `audit/page.tsx` (responsive `md:hidden` mobile cards), `ai/providers/page.tsx` (`ProviderBadge`)
+- **E2E Tests**: `tests/e2e/ecosystem.spec.ts` & `tests/e2e/multilingual.spec.ts` (scoped table locators after adding responsive mobile cards)
+
+### Transformation Deliverables Added / Updated
+- `DESIGN_AUDIT.md`
+- `BRAND_IDENTITY_AND_ASSET_GUIDELINES.md`
+- `NEW_DESIGN_SYSTEM.md`
+- `USER_PORTAL_REDESIGN_REPORT.md`
+- `SUPERADMIN_PORTAL_REDESIGN_REPORT.md`
+- `RESPONSIVE_DESIGN_REPORT.md`
+- `ACCESSIBILITY_REPORT.md`
+- `FRONTEND_PERFORMANCE_REPORT.md`
+- `VISUAL_QA_REPORT.md`
+- `IMPLEMENTATION_CHANGELOG.md`
+
+
+---
+
+## Final UI/UX Engineering & Card-Elimination Transformation
+
+*Status: Verified locally (`typecheck`, Vitest 66/66, `next build` 59/59, Playwright **17/17 passed**). Running locally at `http://localhost:3000`. Not pushed or deployed.*
+
+### Key Modified Files
+- `src/components/user/PraharHomeStrip.tsx` (removed 3 mini-cards → inline hairline Sadhana status bar)
+- `src/app/(user)/page.tsx` (`items-center` hero alignment + flush Spotlight folio)
+- `src/app/(user)/panchang/page.tsx` (interactive 7-day Lunar Week Strip + expandable provenance `<details>` + `pb-16`)
+- `src/app/(user)/nitya/page.tsx` (open hairline routines ledger + flush tonal Sankalpa panel)
+- `src/app/(user)/settings/page.tsx` (5 cards → numbered 2-column hairline preferences sheet)
+- `src/app/(user)/puja/[slug]/page.tsx` (open header + sticky Samagri ledger + numbered Vidhi steps)
+- `src/app/(user)/companion/page.tsx` & `src/components/user/GlobalCompanion.tsx` (open-prose transcript + Temple Stone & Brass floating pill)
+- `src/app/(superadmin)/superadmin/(protected)/{scriptures,users,audit}/page.tsx` (Brass Ledger headers & underline search)
+- `tests/e2e/audit-responsive-a11y.spec.ts` & `tests/e2e/visual-qa-16vp.spec.ts`
+
+### Deliverables Added / Updated
+- `UI_UX_AUDIT.md`, `LAYOUT_AND_COMPOSITION_GUIDELINES.md`, `DESIGN_SYSTEM.md`, `COMPONENT_ALIGNMENT_REPORT.md`, `RESPONSIVE_DESIGN_REPORT.md`, `VISUAL_QA_REPORT.md`, `IMPLEMENTATION_CHANGELOG.md`

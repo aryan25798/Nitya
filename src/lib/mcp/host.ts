@@ -206,8 +206,12 @@ export async function executeMcpTool(input: {
       arguments: input.arguments,
     });
 
+    const timeoutMs =
+      meta.name === 'fetch_external_scripture_content'
+        ? Math.max(cfg.timeout_ms || 10000, 18000)
+        : cfg.timeout_ms || 10000;
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('MCP_TOOL_TIMEOUT')), cfg.timeout_ms || 10000)
+      setTimeout(() => reject(new Error('MCP_TOOL_TIMEOUT')), timeoutMs)
     );
 
     const response = (await Promise.race([callPromise, timeoutPromise])) as {

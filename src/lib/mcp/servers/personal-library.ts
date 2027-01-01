@@ -2,6 +2,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
 import { newId } from '@/lib/security/password';
+import {
+  listNityaEntries,
+  removeNityaEntry,
+  reorderNityaEntries,
+  saveNityaEntry,
+} from '@/lib/nitya/entries';
 import type { ActorContext, McpToolMetadata } from '../types';
 
 export const PERSONAL_LIBRARY_TOOLS_META: McpToolMetadata[] = [
@@ -104,6 +110,83 @@ export const PERSONAL_LIBRARY_TOOLS_META: McpToolMetadata[] = [
       required: ['routineId'],
     },
   },
+  {
+    name: 'save_nitya_entry',
+    domain: 'personal_library',
+    description:
+      'Save a structured entry into the authenticated user’s Personal Nitya library. Supports verified archive scriptures (contentOrigin="archive" with scriptureSlug), attributed external scriptures/chapters (contentOrigin="external_source" with allowlisted sourceUrl), or clearly labelled AI-composed devotional prayers (contentOrigin="ai_composed"). Enforces duplicate prevention and server-side provenance rules.',
+    requiresAuth: true,
+    isMutating: true,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        collectionName: { type: 'string', description: 'e.g. general, pratah, sandhya, night, navratri, weekday' },
+        contentType: { type: 'string', enum: ['scripture', 'prayer', 'mantra', 'stuti', 'chapter', 'reflection'] },
+        scriptureSlug: { type: 'string', description: 'Required when contentOrigin="archive"' },
+        originalText: { type: 'string' },
+        transliteration: { type: 'string' },
+        meaning: { type: 'string' },
+        languageCode: { type: 'string', enum: ['en', 'hi', 'hinglish', 'sa'] },
+        sourceName: { type: 'string' },
+        sourceUrl: { type: 'string', description: 'Allowlisted HTTPS URL required for external_source' },
+        attribution: { type: 'string' },
+        contentOrigin: { type: 'string', enum: ['archive', 'external_source', 'ai_composed', 'user_created'] },
+        chapterOrSection: { type: 'string' },
+        chapters: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              number: { type: 'number' },
+              title: { type: 'string' },
+              originalText: { type: 'string' },
+              meaning: { type: 'string' },
+              sourceUrl: { type: 'string' },
+            },
+            required: ['number', 'title', 'originalText'],
+          },
+        },
+      },
+      required: ['contentOrigin'],
+    },
+  },
+  {
+    name: 'list_nitya_entries',
+    domain: 'personal_library',
+    description: 'List structured Personal Nitya entries saved by the authenticated user.',
+    requiresAuth: true,
+    isMutating: false,
+    jsonSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'remove_nitya_entry',
+    domain: 'personal_library',
+    description: 'Remove a saved Personal Nitya entry belonging to the authenticated user by entryId or title.',
+    requiresAuth: true,
+    isMutating: true,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        entryId: { type: 'string' },
+        title: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'reorder_nitya_entries',
+    domain: 'personal_library',
+    description: 'Reorder the authenticated user’s Personal Nitya entries.',
+    requiresAuth: true,
+    isMutating: true,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        orderedIds: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['orderedIds'],
+    },
+  },
 ];
 
 function ok(data: unknown) {
@@ -117,18 +200,32 @@ export function createPersonalLibraryMcpServer(actor: ActorContext): McpServer {
     return actor.userId;
   };
 
-  server.tool('save_prayer', 'Bookmark a scripture', { scriptureSlug: z.string(), note: z.string().optional() }, async ({ scriptureSlug, note }) => {
+  server.tool('save_prayer', 'Bookmark a verified archive scripture and mirror into Personal Nitya', { scriptureSlug: z.string(), note: z.string().optional() }, async ({ scriptureSlug, note }) => {
     const userId = uid();
-    const db = getDb();
-    const sc = await db.query<{ id: string }>('SELECT id FROM scriptures WHERE slug = $1 LIMIT 1', [scriptureSlug]);
-    if (!sc.rows[0]) return ok({ error: 'Scripture not found' });
-    await db.query(
-      `INSERT INTO bookmarks (id, user_id, scripture_id, scripture_slug, verse_number, note)
-       VALUES ($1,$2,$3,$4,0,$5)
-       ON CONFLICT (user_id, scripture_slug, verse_number) DO UPDATE SET note = EXCLUDED.note`,
-      [newId(), userId, sc.rows[0].id, scriptureSlug, note ?? null]
-    );
-    return ok({ saved: true, scriptureSlug });
+    const res = await saveNityaEntry(userId, {
+      scriptureSlug,
+      contentOrigin: 'archive',
+      contentType: 'prayer',
+      meaning: undefined,
+      collectionName: 'general',
+    });
+    if (res.error) return ok({ saved: false, alreadyExists: false, error: res.error });
+    if (note) {
+      const db = getDb();
+      await db.query(
+        `UPDATE bookmarks SET note = $1 WHERE user_id = $2 AND scripture_slug = $3 AND verse_number = 0`,
+        [note, userId, scriptureSlug]
+      );
+    }
+    return ok({
+      saved: res.saved,
+      alreadyExists: res.alreadyExists,
+      scriptureSlug,
+      title: res.entry?.title,
+      entryId: res.entry?.id,
+      verificationStatus: res.entry?.verification_status,
+      href: '/nitya',
+    });
   });
 
   server.tool('remove_prayer', 'Remove a bookmark', { scriptureSlug: z.string() }, async ({ scriptureSlug }) => {
@@ -221,6 +318,106 @@ export function createPersonalLibraryMcpServer(actor: ActorContext): McpServer {
         [name ?? null, isActive ?? null, routineId, userId]
       );
       return ok({ updated: true, routineId });
+    }
+  );
+
+  server.tool(
+    'save_nitya_entry',
+    'Save a structured entry into Personal Nitya with strict provenance and duplicate prevention.',
+    {
+      title: z.string().max(200).optional(),
+      collectionName: z.string().max(60).optional(),
+      contentType: z.enum(['scripture', 'prayer', 'mantra', 'stuti', 'chapter', 'reflection']).optional(),
+      scriptureSlug: z.string().max(120).optional(),
+      originalText: z.string().max(120_000).optional(),
+      transliteration: z.string().max(120_000).optional(),
+      meaning: z.string().max(120_000).optional(),
+      languageCode: z.enum(['en', 'hi', 'hinglish', 'sa']).optional(),
+      sourceName: z.string().max(200).optional(),
+      sourceUrl: z.string().url().optional(),
+      attribution: z.string().max(500).optional(),
+      contentOrigin: z.enum(['archive', 'external_source', 'ai_composed', 'user_created']),
+      chapterOrSection: z.string().max(160).optional(),
+      chapters: z
+        .array(
+          z.object({
+            number: z.number().int().min(1).max(200),
+            title: z.string().min(1).max(200),
+            originalText: z.string().max(24_000),
+            meaning: z.string().max(24_000).optional(),
+            sourceUrl: z.string().url().optional(),
+          })
+        )
+        .max(30)
+        .optional(),
+    },
+    async (args) => {
+      const userId = uid();
+      const result = await saveNityaEntry(userId, args);
+      if (result.error) {
+        return ok({ saved: false, alreadyExists: false, error: result.error });
+      }
+      return ok({
+        saved: result.saved,
+        alreadyExists: result.alreadyExists,
+        href: result.href,
+        entry: result.entry
+          ? {
+              id: result.entry.id,
+              title: result.entry.title,
+              contentType: result.entry.content_type,
+              contentOrigin: result.entry.content_origin,
+              verificationStatus: result.entry.verification_status,
+              sourceName: result.entry.source_name,
+              sourceUrl: result.entry.source_url,
+              chapterOrSection: result.entry.chapter_or_section,
+              chapterCount: result.entry.chapters_json.length,
+              scriptureSlug: result.entry.scripture_slug,
+            }
+          : null,
+      });
+    }
+  );
+
+  server.tool('list_nitya_entries', 'List saved Personal Nitya entries for the authenticated user.', {}, async () => {
+    const userId = uid();
+    const items = await listNityaEntries(userId);
+    return ok({
+      count: items.length,
+      entries: items.map((e) => ({
+        id: e.id,
+        title: e.title,
+        collectionName: e.collection_name,
+        contentType: e.content_type,
+        contentOrigin: e.content_origin,
+        verificationStatus: e.verification_status,
+        chapterOrSection: e.chapter_or_section,
+        chapterCount: e.chapters_json.length,
+        sourceName: e.source_name,
+        sourceUrl: e.source_url,
+        scriptureSlug: e.scripture_slug,
+        displayOrder: e.display_order,
+      })),
+    });
+  });
+
+  server.tool(
+    'remove_nitya_entry',
+    'Remove a Personal Nitya entry owned by the authenticated user.',
+    { entryId: z.string().optional(), title: z.string().optional() },
+    async ({ entryId, title }) => {
+      const userId = uid();
+      return ok(await removeNityaEntry(userId, { entryId, title }));
+    }
+  );
+
+  server.tool(
+    'reorder_nitya_entries',
+    'Reorder Personal Nitya entries owned by the authenticated user.',
+    { orderedIds: z.array(z.string()).min(1) },
+    async ({ orderedIds }) => {
+      const userId = uid();
+      return ok(await reorderNityaEntries(userId, orderedIds));
     }
   );
 

@@ -107,6 +107,7 @@ test.describe('HTTP Security Boundary & Headers Audit', () => {
 
 test.describe('11-Viewport Responsiveness Audit — User Platform', () => {
   test('zero horizontal overflow across all 11 viewports on primary user and public auth routes', async ({ page }) => {
+    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 

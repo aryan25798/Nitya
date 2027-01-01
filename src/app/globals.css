@@ -4,39 +4,136 @@
 
 :root,
 [data-theme='day'] {
-  --bg-page: #faf6f0;
-  --bg-surface: #f5efe6;
-  --bg-elevated: #fffcf7;
-  --text-primary: #1a1512;
-  --text-secondary: #4e4238;
-  --text-muted: #7a6b5d;
-  --border-subtle: #e3d6c4;
-  --border-strong: #c8b69b;
-  --accent-primary: #c83e2b;
-  --accent-primary-hover: #a83020;
-  --accent-gold: #d99b26;
-  --accent-saffron: #e86a17;
-  --accent-sandalwood: #b99a62;
-  --badge-bg: #efe5d4;
-  --badge-text: #5d4321;
+  /* The Illuminated Sanctuary — Day Mode */
+  --bg-page: #faf7f1;
+  --bg-surface: #f2eadc;
+  --bg-elevated: #fffdf8;
+  --text-primary: #1d1713;
+  --text-secondary: #4a3f36;
+  --text-muted: #766658;
+  --border-subtle: #e2d6c3;
+  --border-strong: #c8b498;
+  --accent-primary: #b83d29;
+  --accent-primary-hover: #9c301f;
+  --accent-gold: #c1963e;
+  --accent-saffron: #d4832f;
+  --accent-sandalwood: #805f48;
+  --accent-maroon: #6e201e;
+  --badge-bg: #eee3d1;
+  --badge-text: #594127;
+  --status-success: #2a6f4e;
+  --status-warning: #9a6417;
+  --status-error: #b33524;
+  --status-info: #3a5c7a;
+  --slab-bg: #1b1612;
+  --slab-surface: #241e19;
+  --slab-border: rgba(212, 168, 83, 0.24);
+  --slab-text: #f5efe6;
+  --slab-muted: #b8a894;
+  --slab-gold: #d4a853;
+  --scrollbar-thumb: rgba(128, 95, 72, 0.34);
+  --scrollbar-thumb-hover: rgba(128, 95, 72, 0.58);
+  --scrollbar-track: transparent;
 }
 
 [data-theme='evening'] {
-  --bg-page: #1a1512;
-  --bg-surface: #231c17;
-  --bg-elevated: #2c231c;
-  --text-primary: #f5efe6;
-  --text-secondary: #d7c9b6;
-  --text-muted: #a69581;
-  --border-subtle: #3d3127;
-  --border-strong: #574636;
-  --accent-primary: #e86a17;
-  --accent-primary-hover: #f07b2e;
-  --accent-gold: #d99b26;
-  --accent-saffron: #e86a17;
-  --accent-sandalwood: #b99a62;
-  --badge-bg: #362a1e;
+  /* Temple Stone Sanctuary — Evening Mode */
+  --bg-page: #14100e;
+  --bg-surface: #1d1814;
+  --bg-elevated: #251e19;
+  --text-primary: #f4eee4;
+  --text-secondary: #d5c6b3;
+  --text-muted: #a1907c;
+  --border-subtle: #352b23;
+  --border-strong: #514135;
+  --accent-primary: #e06d3d;
+  --accent-primary-hover: #ec7e50;
+  --accent-gold: #d4a853;
+  --accent-saffron: #e09142;
+  --accent-sandalwood: #c3a172;
+  --accent-maroon: #b5534f;
+  --badge-bg: #32271e;
   --badge-text: #e6c687;
+  --status-success: #5fb086;
+  --status-warning: #e0a74a;
+  --status-error: #e87260;
+  --status-info: #7ab0db;
+  --slab-bg: #0f0c0a;
+  --slab-surface: #1b1612;
+  --slab-border: rgba(212, 168, 83, 0.28);
+  --slab-text: #f5efe6;
+  --slab-muted: #b6a590;
+  --slab-gold: #deb460;
+  --scrollbar-thumb: rgba(212, 168, 83, 0.28);
+  --scrollbar-thumb-hover: rgba(212, 168, 83, 0.5);
+  --scrollbar-track: transparent;
+}
+
+/* Superadmin Enterprise Portal — The Brass Ledger (Warm Obsidian & Antique Brass) */
+.admin-portal {
+  --bg-page: #110f0d;
+  --bg-surface: #181411;
+  --bg-elevated: #201b17;
+  --text-primary: #f2eae0;
+  --text-secondary: #cec0af;
+  --text-muted: #968674;
+  --border-subtle: #2d2620;
+  --border-strong: #463a30;
+  --accent-primary: #d4a853;
+  --accent-primary-hover: #e2b866;
+  --accent-gold: #d4a853;
+  --accent-saffron: #d98a36;
+  --accent-sandalwood: #b0916d;
+  --accent-maroon: #c74732;
+  --scrollbar-thumb: rgba(212, 168, 83, 0.26);
+  --scrollbar-thumb-hover: rgba(212, 168, 83, 0.52);
+  --scrollbar-track: transparent;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+}
+
+/* Unify legacy slate utilities inside .admin-portal into The Brass Ledger */
+.admin-portal .bg-slate-950,
+.admin-portal .bg-slate-950\/60 {
+  background-color: #110f0d;
+}
+.admin-portal .bg-slate-900,
+.admin-portal .bg-slate-900\/90 {
+  background-color: #181411;
+}
+.admin-portal .bg-slate-800 {
+  background-color: #231e19;
+}
+.admin-portal .border-slate-800,
+.admin-portal .border-slate-800\/70,
+.admin-portal .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #2d2620;
+}
+.admin-portal .border-slate-700 {
+  border-color: #42372e;
+}
+.admin-portal .text-slate-100,
+.admin-portal .text-slate-200 {
+  color: #f0e8dc;
+}
+.admin-portal .text-slate-300 {
+  color: #cec0af;
+}
+.admin-portal .text-slate-400 {
+  color: #a69684;
+}
+.admin-portal .text-slate-500 {
+  color: #877867;
+}
+.admin-portal .bg-amber-500 {
+  background-color: #d4a853;
+}
+.admin-portal .hover\:bg-amber-400:hover {
+  background-color: #e2b866;
+}
+.admin-portal .text-amber-400,
+.admin-portal .text-amber-300 {
+  color: #e0b96a;
 }
 
 /* Varishtha (Senior & Low-Vision) Accessibility Mode */
@@ -70,6 +167,37 @@ html[data-mode='senior'] input {
 html {
   scroll-behavior: smooth;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Unified cross-browser modern slim scrollbar across both portals */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body {
@@ -81,16 +209,51 @@ body {
   transition: background-color 220ms ease, color 220ms ease;
 }
 
-/* Subtle handmade parchment grain without noisy gradients */
+/* Fine-art cotton/linen paper backdrop */
 .pooja-paper-bg {
   background-color: var(--bg-page);
-  background-image: radial-gradient(rgba(185, 154, 98, 0.08) 0.7px, transparent 0.7px);
-  background-size: 22px 22px;
+  background-image:
+    radial-gradient(rgba(139, 105, 81, 0.055) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(193, 150, 62, 0.04) 0.75px, transparent 0.75px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+/* Architectural deep temple-stone slab for focal plates (Panchang, Next Festival, Almanac) */
+.sanctuary-slab {
+  background-color: var(--slab-bg);
+  color: var(--slab-text);
+  border: 1px solid var(--slab-border);
+  box-shadow: 0 24px 60px -28px rgba(17, 13, 10, 0.55);
+}
+
+.editorial-rule {
+  height: 1px;
+  background-color: var(--border-subtle);
+}
+
+.editorial-eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  color: var(--accent-sandalwood);
+  font-weight: 500;
+}
+
+.manuscript-frame {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  box-shadow: 0 10px 36px -14px rgba(29, 23, 19, 0.08), 0 1px 2px rgba(29, 23, 19, 0.03);
+}
+
+.sanctuary-hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
 }
 
 .devanagari-text {
   font-family: var(--font-noto-devanagari), var(--font-tiro-devanagari), var(--font-noto-sans-devanagari), serif;
-  line-height: 1.9;
+  line-height: 1.92;
 }
 
 /* Multilingual Indic script rendering & vertical matra breathing room */
@@ -119,8 +282,8 @@ html[data-lang='sa'] a {
 .ornamental-divider {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  color: var(--accent-sandalwood);
+  gap: 0.85rem;
+  color: var(--accent-gold);
 }
 
 .ornamental-divider::before,
@@ -128,13 +291,138 @@ html[data-lang='sa'] a {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--border-subtle);
+  background: linear-gradient(90deg, transparent, var(--border-strong));
 }
 
-/* Focus visibility for WCAG keyboard accessibility */
+.ornamental-divider::after {
+  background: linear-gradient(90deg, var(--border-strong), transparent);
+}
+
+/* Subtle intentional entrance transition */
+@keyframes sanctuaryFade {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sanctuary-enter {
+  animation: sanctuaryFade 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Focus visibility for WCAG 2.2 AA keyboard accessibility */
 :focus-visible {
   outline: 2px solid var(--accent-gold);
   outline-offset: 2px;
+}
+
+/* Animated 3D Glowing Diya Flame & Aura */
+@keyframes diyaFlameOuter {
+  0%,
+  100% {
+    transform: rotate(-1.5deg) scale(1, 1);
+  }
+  28% {
+    transform: rotate(1.8deg) scale(0.96, 1.07);
+  }
+  56% {
+    transform: rotate(-0.8deg) scale(1.03, 0.96);
+  }
+  80% {
+    transform: rotate(1.2deg) scale(0.98, 1.05);
+  }
+}
+
+@keyframes diyaFlameInner {
+  0%,
+  100% {
+    transform: rotate(1deg) scale(1, 1);
+    opacity: 0.96;
+  }
+  40% {
+    transform: rotate(-1.4deg) scale(1.05, 1.08);
+    opacity: 1;
+  }
+  72% {
+    transform: rotate(0.6deg) scale(0.94, 0.95);
+    opacity: 0.92;
+  }
+}
+
+@keyframes diyaAuraBreath {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.diya-flame-outer {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: diyaFlameOuter 2.4s ease-in-out infinite;
+}
+
+.diya-flame-inner {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: diyaFlameInner 1.85s ease-in-out infinite;
+}
+
+.diya-aura-breath {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: diyaAuraBreath 2.9s ease-in-out infinite;
+}
+
+/* Subtle warm scrollbar for AI Companion transcript & sidebar */
+.companion-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.companion-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.companion-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.companion-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+
+.companion-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent-sandalwood);
+}
+
+/* 3-dot antique-gold typing indicator */
+@keyframes companionDotPulse {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-3px) scale(1);
+    opacity: 1;
+  }
+}
+
+.companion-dot {
+  animation: companionDotPulse 1.3s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

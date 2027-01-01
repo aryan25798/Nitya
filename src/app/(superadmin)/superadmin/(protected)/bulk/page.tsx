@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Download, Pause, Play, RefreshCw, RotateCcw, Upload, XCircle } from 'lucide-react';
+import PaginationBar from '@/components/ui/PaginationBar';
 
 interface JobRow {
   id: string;
@@ -25,6 +26,11 @@ shiva-panchakshara,Shiva Panchakshara Stotram,stotram,Shiva,Sanskrit,Composed by
 
 export default function AdminBulkPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
+  const [jobsTotal, setJobsTotal] = useState(0);
+  const [jobsTotalPages, setJobsTotalPages] = useState(1);
+  const [jobsPage, setJobsPage] = useState(1);
+  const [jobsPageSize, setJobsPageSize] = useState(20);
+  const [statusFilter, setStatusFilter] = useState('all');
   const [csvContent, setCsvContent] = useState(SAMPLE_CSV);
   const [importFormat, setImportFormat] = useState<'csv' | 'json' | 'xlsx'>('csv');
   const [exportEntity, setExportEntity] = useState<'scriptures' | 'users' | 'festivals' | 'puja_guides' | 'playlists' | 'routines'>('scriptures');
@@ -37,12 +43,19 @@ export default function AdminBulkPage() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const loadJobs = useCallback(async () => {
-    const res = await fetch('/api/admin/bulk/jobs');
+    const params = new URLSearchParams({
+      page: String(jobsPage),
+      pageSize: String(jobsPageSize),
+    });
+    if (statusFilter !== 'all') params.set('status', statusFilter);
+    const res = await fetch(`/api/admin/bulk/jobs?${params.toString()}`);
     if (res.ok) {
       const data = await res.json();
       setJobs(data.items ?? []);
+      setJobsTotal(data.total ?? 0);
+      setJobsTotalPages(data.totalPages ?? 1);
     }
-  }, []);
+  }, [jobsPage, jobsPageSize, statusFilter]);
 
   useEffect(() => {
     loadJobs();
@@ -228,11 +241,29 @@ export default function AdminBulkPage() {
 
       {/* Bulk Job Dashboard */}
       <section className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white">Job History &amp; Recovery Dashboard</h2>
-          <button type="button" onClick={loadJobs} className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+        <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-white">Job History &amp; Recovery Dashboard ({jobsTotal})</h2>
+          <div className="flex items-center gap-3">
+            <select
+              aria-label="Filter job status"
+              value={statusFilter}
+              onChange={(e) => {
+                setJobsPage(1);
+                setStatusFilter(e.target.value);
+              }}
+              className="px-2 py-1 bg-[#110f0d] border border-[#3a3027] text-xs text-[#e0d3c2]"
+            >
+              <option value="all">All Statuses</option>
+              <option value="completed">Completed</option>
+              <option value="partially_completed">Partially Completed</option>
+              <option value="awaiting_approval">Awaiting Approval</option>
+              <option value="paused">Paused</option>
+              <option value="failed">Failed</option>
+            </select>
+            <button type="button" onClick={loadJobs} className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -307,6 +338,20 @@ export default function AdminBulkPage() {
               })}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 pb-4">
+          <PaginationBar
+            variant="admin"
+            page={jobsPage}
+            pageSize={jobsPageSize}
+            total={jobsTotal}
+            totalPages={jobsTotalPages}
+            onPageChange={setJobsPage}
+            onPageSizeChange={(sz) => {
+              setJobsPageSize(sz);
+              setJobsPage(1);
+            }}
+          />
         </div>
       </section>
     </div>

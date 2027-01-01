@@ -2,6 +2,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
 import { normalizeMultilingualQuery } from '@/lib/i18n/search';
+import {
+  fetchExternalScriptureContent,
+  searchExternalScriptureSources,
+} from '@/lib/scriptures/external-discovery';
 import type { McpToolMetadata } from '../types';
 
 export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
@@ -89,6 +93,39 @@ export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
       type: 'object',
       properties: { slug: { type: 'string' } },
       required: ['slug'],
+    },
+  },
+  {
+    name: 'search_external_scripture_sources',
+    domain: 'scripture',
+    description:
+      'Search approved authoritative public-domain external sources (Sanskrit/Hindi/English Wikisource) when a requested scripture is missing from the local archive. Recognizes alternate names such as Durga Saptashati / Devi Mahatmya / Chandi Path and returns structure metadata and source URLs.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Scripture title or alternate name (e.g. Durga Saptashati, Devi Mahatmya, Chandi Path)' },
+        language: { type: 'string', enum: ['hi', 'hinglish', 'en', 'sa'] },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'fetch_external_scripture_content',
+    domain: 'scripture',
+    description:
+      'Fetch attributed text and optional structured chapters from an approved allowlisted external source URL returned by search_external_scripture_sources.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        sourceUrl: { type: 'string', description: 'HTTPS URL from allowlisted Wikisource or sanskritdocuments.org' },
+        chapterNumber: { type: 'number', description: 'Optional single chapter number (1–13) to fetch' },
+        includeAllChapters: { type: 'boolean', description: 'Set true to retrieve structured chapters for multi-chapter scriptures' },
+      },
+      required: ['sourceUrl'],
     },
   },
 ];
@@ -287,6 +324,37 @@ export function createScriptureMcpServer(): McpServer {
         [slug]
       );
       return ok(res.rows[0] ?? { error: 'Scripture not found' });
+    }
+  );
+
+  server.tool(
+    'search_external_scripture_sources',
+    'Search approved authoritative external sources (Wikisource) for scriptures missing from the local archive.',
+    {
+      query: z.string().min(1).max(200),
+      language: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
+    },
+    async ({ query, language }) => {
+      const result = await searchExternalScriptureSources({ query, language });
+      return ok(result);
+    }
+  );
+
+  server.tool(
+    'fetch_external_scripture_content',
+    'Fetch attributed text and optional structured chapters from an allowlisted external source URL.',
+    {
+      sourceUrl: z.string().url(),
+      chapterNumber: z.number().int().min(1).max(20).optional(),
+      includeAllChapters: z.boolean().optional(),
+    },
+    async ({ sourceUrl, chapterNumber, includeAllChapters }) => {
+      const result = await fetchExternalScriptureContent({
+        sourceUrl,
+        chapterNumber,
+        includeAllChapters,
+      });
+      return ok(result);
     }
   );
 

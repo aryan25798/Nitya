@@ -26,10 +26,20 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
   );
   if (!uRes.rows[0]) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-  const [playlists, routines, japamala] = await Promise.all([
+  const [playlists, routines, japamala, nityaEntries, sankalpas] = await Promise.all([
     db.query('SELECT id, name, collection_type, updated_at FROM playlists WHERE user_id = $1', [id]),
     db.query('SELECT id, name, schedule_type, is_active FROM routines WHERE user_id = $1', [id]),
     db.query('SELECT mantra_name, bead_count, completed_malas, session_date FROM japamala_sessions WHERE user_id = $1 ORDER BY session_date DESC LIMIT 20', [id]),
+    db.query(
+      `SELECT id, title, content_type, content_origin, verification_status, collection_name, updated_at
+       FROM nitya_entries WHERE user_id = $1 ORDER BY display_order ASC, created_at DESC LIMIT 50`,
+      [id]
+    ),
+    db.query(
+      `SELECT id, title, target_days, status, started_date
+       FROM sankalpas WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
+      [id]
+    ),
   ]);
 
   await writeAuditLog({
@@ -47,6 +57,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     playlists: playlists.rows,
     routines: routines.rows,
     japamalaSessions: japamala.rows,
+    nityaEntries: nityaEntries.rows,
+    sankalpas: sankalpas.rows,
   });
 }
 

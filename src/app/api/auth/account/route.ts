@@ -7,7 +7,7 @@ import { checkRateLimitAsync, getClientIp } from '@/lib/security/rate-limit';
 import { writeAuditLog } from '@/lib/audit/logger';
 
 const DeleteAccountSchema = z.object({
-  password: z.string().min(1),
+  password: z.string().optional(),
   confirmPhrase: z.literal('DELETE MY ACCOUNT'),
 });
 
@@ -27,19 +27,26 @@ export async function DELETE(req: Request) {
   const parsed = DeleteAccountSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Please provide your current password and type "DELETE MY ACCOUNT" exactly.' },
+      { error: 'Please type "DELETE MY ACCOUNT" exactly to confirm erasure.' },
       { status: 400 }
     );
   }
 
   const db = getDb();
-  const uRes = await db.query<{ password_hash: string }>(
-    'SELECT password_hash FROM users WHERE id = $1 LIMIT 1',
+  const uRes = await db.query<{ password_hash: string; auth_provider: string | null }>(
+    'SELECT password_hash, auth_provider FROM users WHERE id = $1 LIMIT 1',
     [user.userId]
   );
   const row = uRes.rows[0];
-  if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
-    return NextResponse.json({ error: 'Incorrect password' }, { status: 403 });
+  if (!row) {
+    return NextResponse.json({ error: 'Account not found' }, { status: 404 });
+  }
+
+  // Google OAuth users do not hold a local password; email/password accounts MUST confirm password.
+  if (row.auth_provider !== 'google') {
+    if (!parsed.data.password || !verifyPassword(parsed.data.password, row.password_hash)) {
+      return NextResponse.json({ error: 'Incorrect password' }, { status: 403 });
+    }
   }
 
   await db.transaction(async (tx) => {
@@ -49,6 +56,8 @@ export async function DELETE(req: Request) {
     await tx.query('DELETE FROM japamala_goals WHERE user_id = $1', [user.userId]);
     await tx.query('DELETE FROM reading_history WHERE user_id = $1', [user.userId]);
     await tx.query('DELETE FROM bookmarks WHERE user_id = $1', [user.userId]);
+    await tx.query('DELETE FROM nitya_entries WHERE user_id = $1', [user.userId]);
+    await tx.query('DELETE FROM sankalpas WHERE user_id = $1', [user.userId]);
     await tx.query('DELETE FROM routine_completions WHERE user_id = $1', [user.userId]);
     await tx.query('DELETE FROM routines WHERE user_id = $1', [user.userId]);
     await tx.query('DELETE FROM playlists WHERE user_id = $1', [user.userId]);

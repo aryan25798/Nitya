@@ -7,6 +7,7 @@ import { LANGUAGE_COOKIE, type AppLanguage } from '@/lib/i18n/types';
 const LangEnum = z.enum(['hi', 'hinglish', 'en', 'sa']);
 
 const UpdatePreferencesSchema = z.object({
+  displayName: z.string().min(2).max(80).optional(),
   preferredLanguage: LangEnum.optional(),
   aiLanguage: LangEnum.optional(),
   translationLanguage: LangEnum.optional(),
@@ -17,6 +18,8 @@ const UpdatePreferencesSchema = z.object({
   showTransliteration: z.boolean().optional(),
   showWordMeaning: z.boolean().optional(),
   showFullMeaning: z.boolean().optional(),
+  dailyMalaGoal: z.number().int().min(1).max(108).optional(),
+  hapticsEnabled: z.boolean().optional(),
   city: z.string().min(1).max(80).optional(),
 });
 
@@ -94,18 +97,20 @@ export async function PATCH(req: Request) {
     (nextPreferred === 'hi' || nextPreferred === 'sa' ? 'Devanagari' : user.preferredScript || 'Devanagari');
 
   const db = getDb();
+  const nextDisplayName = d.displayName?.trim() || user.displayName;
   await db.transaction(async (tx) => {
     await tx.query(
       `INSERT INTO user_profiles (user_id, display_name, preferred_language, ai_language, translation_language, preferred_script, city, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'New Delhi'), NOW())
        ON CONFLICT (user_id) DO UPDATE SET
+         display_name = $2,
          preferred_language = $3,
          ai_language = $4,
          translation_language = $5,
          preferred_script = $6,
          city = COALESCE($7, user_profiles.city),
          updated_at = NOW()`,
-      [user.userId, user.displayName, nextPreferred, nextAi, nextTrans, nextScript, d.city ?? null]
+      [user.userId, nextDisplayName, nextPreferred, nextAi, nextTrans, nextScript, d.city ?? null]
     );
 
     if (
@@ -113,17 +118,21 @@ export async function PATCH(req: Request) {
       d.fontSize !== undefined ||
       d.showTransliteration !== undefined ||
       d.showWordMeaning !== undefined ||
-      d.showFullMeaning !== undefined
+      d.showFullMeaning !== undefined ||
+      d.dailyMalaGoal !== undefined ||
+      d.hapticsEnabled !== undefined
     ) {
       await tx.query(
-        `INSERT INTO user_preferences (user_id, theme, font_size, show_transliteration, show_word_meaning, show_full_meaning, updated_at)
-         VALUES ($1, COALESCE($2, 'day'), COALESCE($3, 'md'), COALESCE($4, TRUE), COALESCE($5, TRUE), COALESCE($6, TRUE), NOW())
+        `INSERT INTO user_preferences (user_id, theme, font_size, show_transliteration, show_word_meaning, show_full_meaning, daily_mala_goal, haptics_enabled, updated_at)
+         VALUES ($1, COALESCE($2, 'day'), COALESCE($3, 'md'), COALESCE($4, TRUE), COALESCE($5, TRUE), COALESCE($6, TRUE), COALESCE($7, 1), COALESCE($8, TRUE), NOW())
          ON CONFLICT (user_id) DO UPDATE SET
            theme = COALESCE($2, user_preferences.theme),
            font_size = COALESCE($3, user_preferences.font_size),
            show_transliteration = COALESCE($4, user_preferences.show_transliteration),
            show_word_meaning = COALESCE($5, user_preferences.show_word_meaning),
            show_full_meaning = COALESCE($6, user_preferences.show_full_meaning),
+           daily_mala_goal = COALESCE($7, user_preferences.daily_mala_goal),
+           haptics_enabled = COALESCE($8, user_preferences.haptics_enabled),
            updated_at = NOW()`,
         [
           user.userId,
@@ -132,6 +141,8 @@ export async function PATCH(req: Request) {
           d.showTransliteration ?? null,
           d.showWordMeaning ?? null,
           d.showFullMeaning ?? null,
+          d.dailyMalaGoal ?? null,
+          d.hapticsEnabled ?? null,
         ]
       );
     }
@@ -148,6 +159,8 @@ export async function PATCH(req: Request) {
   const res = NextResponse.json(
     {
       ok: true,
+      displayName: nextDisplayName,
+      city: d.city,
       preferredLanguage: nextPreferred,
       aiLanguage: nextAi,
       translationLanguage: nextTrans,

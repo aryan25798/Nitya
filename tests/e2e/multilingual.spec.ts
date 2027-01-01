@@ -98,7 +98,7 @@ test.describe('Platform-Wide Multilingual Experience (hi, hinglish, en, sa)', ()
 
     await page.goto(`${BASE}/superadmin/scriptures`);
     await expect(page.getByRole('columnheader', { name: /translations/i })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('HGL').first()).toBeVisible();
-    await expect(page.getByText('SA').first()).toBeVisible();
+    await expect(page.getByRole('table').getByText('HGL').first()).toBeVisible();
+    await expect(page.getByRole('table').getByText('SA').first()).toBeVisible();
   });
 });

@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db/client';
 import { getUserSession } from '@/lib/security/session';
 import { newId } from '@/lib/security/password';
 import { getLocalizedReminderMessage } from '@/lib/i18n/reminders';
+import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/pagination';
 
 const ReminderSchema = z.object({
   title: z.string().min(1).max(120),
@@ -14,10 +15,19 @@ const ReminderSchema = z.object({
   languageCode: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUserSession();
   if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  const { searchParams } = new URL(req.url);
+  const { page, pageSize, offset } = parsePaginationParams(searchParams, {
+    defaultPageSize: 20,
+    maxPageSize: 100,
+  });
   const db = getDb();
+  const countRes = await db.query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM reminders WHERE user_id = $1 AND status <> 'cancelled'`,
+    [user.userId]
+  );
   const res = await db.query<{
     id: string;
     title: string;
@@ -31,16 +41,21 @@ export async function GET() {
     created_at: string;
   }>(
     `SELECT id, title, scripture_slug, time_of_day, days_of_week, timezone, status, language_code, last_delivery_status, created_at
-     FROM reminders WHERE user_id = $1 AND status <> 'cancelled' ORDER BY time_of_day ASC`,
-    [user.userId]
+     FROM reminders WHERE user_id = $1 AND status <> 'cancelled' ORDER BY time_of_day ASC, id ASC LIMIT $2 OFFSET $3`,
+    [user.userId, pageSize, offset]
   );
-  return NextResponse.json({
-    items: res.rows.map((r) => ({
-      ...r,
-      language_code: r.language_code || user.preferredLanguage,
-      notificationMessage: getLocalizedReminderMessage(r.title, r.time_of_day, r.language_code || user.preferredLanguage),
-    })),
-  });
+  return NextResponse.json(
+    buildPaginatedResponse({
+      items: res.rows.map((r) => ({
+        ...r,
+        language_code: r.language_code || user.preferredLanguage,
+        notificationMessage: getLocalizedReminderMessage(r.title, r.time_of_day, r.language_code || user.preferredLanguage),
+      })),
+      total: Number(countRes.rows[0]?.count || 0),
+      page,
+      pageSize,
+    })
+  );
 }
 
 export async function POST(req: Request) {

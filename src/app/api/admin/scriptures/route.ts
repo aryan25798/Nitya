@@ -4,6 +4,10 @@ import { getDb } from '@/lib/db/client';
 import { requireAdmin } from '@/lib/security/rbac';
 import { newId } from '@/lib/security/password';
 import { writeAuditLog } from '@/lib/audit/logger';
+import { normalizeMultilingualQuery } from '@/lib/i18n/search';
+import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/pagination';
+
+const ALLOWED_SORTS = ['updated_desc', 'title_asc', 'title_desc', 'verses_desc', 'status_asc'] as const;
 
 const CreateScriptureSchema = z.object({
   slug: z.string().min(2).max(120).regex(/^[a-z0-9-]+$/),
@@ -34,16 +38,27 @@ export async function GET(req: Request) {
   const category = searchParams.get('category');
   const status = searchParams.get('status');
   const review = searchParams.get('review');
-  const page = Math.max(1, Number(searchParams.get('page') || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 20)));
-  const offset = (page - 1) * pageSize;
+  const { page, pageSize, offset, sort } = parsePaginationParams(searchParams, {
+    defaultPageSize: 20,
+    maxPageSize: 100,
+    allowedSorts: ALLOWED_SORTS,
+    defaultSort: 'updated_desc',
+  });
 
   const conds = ['1 = 1'];
   const params: unknown[] = [];
 
   if (q) {
-    params.push(`%${q}%`);
-    conds.push(`(s.title ILIKE $${params.length} OR s.slug ILIKE $${params.length} OR s.deity ILIKE $${params.length})`);
+    const nq = normalizeMultilingualQuery(q);
+    if (nq.terms.length > 0) {
+      const orParts: string[] = [];
+      for (const term of nq.terms) {
+        params.push(`%${term}%`);
+        const idx = params.length;
+        orParts.push(`(s.title ILIKE $${idx} OR s.slug ILIKE $${idx} OR s.deity ILIKE $${idx} OR s.search_aliases::text ILIKE $${idx})`);
+      }
+      conds.push(`(${orParts.join(' OR ')})`);
+    }
   }
   if (category && category !== 'all') {
     params.push(category);
@@ -59,35 +74,68 @@ export async function GET(req: Request) {
     );
   }
 
+  const orderBy =
+    sort === 'title_asc'
+      ? 's.title ASC, s.id ASC'
+      : sort === 'title_desc'
+        ? 's.title DESC, s.id ASC'
+        : sort === 'verses_desc'
+          ? 'COALESCE(vs.verse_count, 0) DESC, s.title ASC, s.id ASC'
+          : sort === 'status_asc'
+            ? 's.publication_status ASC, s.title ASC, s.id ASC'
+            : 's.updated_at DESC, s.id ASC';
+
   const where = conds.join(' AND ');
   const db = getDb();
 
   const countRes = await db.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM scriptures s WHERE ${where}`, params);
+
+  // Pre-aggregated CTEs replace 6 correlated subqueries per scripture row
   params.push(pageSize, offset);
   const rowsRes = await db.query(
-    `SELECT s.id, s.slug, s.title, s.subtitle, s.category, s.deity, s.original_language,
+    `WITH verse_stats AS (
+       SELECT scripture_id, COUNT(*)::int AS verse_count
+       FROM scripture_verses
+       GROUP BY scripture_id
+     ),
+     trans_stats AS (
+       SELECT v.scripture_id,
+              COUNT(DISTINCT CASE WHEN t.language_code = 'en' THEN t.verse_id END)::int AS trans_en,
+              COUNT(DISTINCT CASE WHEN t.language_code = 'hi' THEN t.verse_id END)::int AS trans_hi,
+              COUNT(DISTINCT CASE WHEN t.language_code = 'hinglish' THEN t.verse_id END)::int AS trans_hinglish,
+              COUNT(DISTINCT CASE WHEN t.language_code = 'sa' THEN t.verse_id END)::int AS trans_sa,
+              COUNT(CASE WHEN t.provenance = 'ai_assisted' THEN 1 END)::int AS ai_assisted_count
+       FROM translations t
+       JOIN scripture_verses v ON v.id = t.verse_id
+       GROUP BY v.scripture_id
+     )
+     SELECT s.id, s.slug, s.title, s.subtitle, s.category, s.deity, s.original_language,
             s.primary_script, s.summary, s.copyright_info, s.verification_status,
             s.publication_status, s.is_featured, s.duration_minutes, s.content_version,
             s.version, s.updated_at,
-            (SELECT COUNT(*)::int FROM scripture_verses v WHERE v.scripture_id = s.id) AS verse_count,
-            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'en') AS trans_en,
-            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hi') AS trans_hi,
-            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hinglish') AS trans_hinglish,
-            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'sa') AS trans_sa,
-            (SELECT COUNT(*)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.provenance = 'ai_assisted') AS ai_assisted_count
+            COALESCE(vs.verse_count, 0) AS verse_count,
+            COALESCE(ts.trans_en, 0) AS trans_en,
+            COALESCE(ts.trans_hi, 0) AS trans_hi,
+            COALESCE(ts.trans_hinglish, 0) AS trans_hinglish,
+            COALESCE(ts.trans_sa, 0) AS trans_sa,
+            COALESCE(ts.ai_assisted_count, 0) AS ai_assisted_count
      FROM scriptures s
+     LEFT JOIN verse_stats vs ON vs.scripture_id = s.id
+     LEFT JOIN trans_stats ts ON ts.scripture_id = s.id
      WHERE ${where}
-     ORDER BY s.updated_at DESC
+     ORDER BY ${orderBy}
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
 
-  return NextResponse.json({
-    items: rowsRes.rows,
-    total: Number(countRes.rows[0]?.count || 0),
-    page,
-    pageSize,
-  });
+  return NextResponse.json(
+    buildPaginatedResponse({
+      items: rowsRes.rows,
+      total: Number(countRes.rows[0]?.count || 0),
+      page,
+      pageSize,
+    })
+  );
 }
 
 export async function POST(req: Request) {

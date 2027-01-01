@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Calendar, LocateFixed, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, ChevronDown, LocateFixed, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
 import { CITY_PRESETS } from '@/lib/panchang/cities';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
 import { useLanguage } from '@/components/i18n/LanguageContext';
@@ -31,6 +31,24 @@ interface PanchangData {
   isAdminOverride: boolean;
 }
 
+function buildWeekDays(centerIso: string): Array<{ iso: string; dayNum: string; dayShort: string; monthShort: string }> {
+  const base = new Date(`${centerIso}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return [];
+  return Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date(base);
+    d.setDate(base.getDate() + (idx - 3));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return {
+      iso: `${y}-${m}-${day}`,
+      dayNum: day,
+      dayShort: d.toLocaleString('en-US', { weekday: 'short' }).toUpperCase(),
+      monthShort: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+    };
+  });
+}
+
 export default function PanchangPage() {
   const { dict } = useLanguage();
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -40,6 +58,8 @@ export default function PanchangPage() {
   const [festivals, setFestivals] = useState<Array<{ slug: string; name: string; description: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
+
+  const weekDays = useMemo(() => buildWeekDays(date), [date]);
 
   useCompanionPageContext({
     page: 'panchang',
@@ -70,7 +90,9 @@ export default function PanchangPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/panchang?date=${encodeURIComponent(date)}&city=${encodeURIComponent(city)}`);
+        const res = await fetch(
+          `/api/panchang?date=${encodeURIComponent(date)}&city=${encodeURIComponent(city)}`
+        );
         const json = await res.json();
         setData(json.panchang);
         setFestivals(json.festivals ?? []);
@@ -113,138 +135,283 @@ export default function PanchangPage() {
   const monthLabel = tradition === 'amanta' ? data?.amantaMonth : data?.purnimantaMonth;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.panchang.eyebrow}</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.panchang.title}</h1>
-        <p className="text-sm text-text-secondary">
-          {dict.panchang.subtitle}
-        </p>
-      </div>
+    <div className="space-y-9 pb-16">
+      {/* Almanac Masthead */}
+      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-border-subtle pb-6">
+        <div className="space-y-2">
+          <p className="editorial-eyebrow">{dict.panchang.eyebrow}</p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-text-primary">
+            {dict.panchang.title}
+          </h1>
+          <p className="text-sm sm:text-base text-text-secondary font-serif">
+            {dict.panchang.subtitle}
+          </p>
+        </div>
 
-      <div className="rounded-xl border border-border-subtle bg-bg-elevated p-4 flex flex-wrap gap-3 items-center">
-        <label className="flex items-center gap-2 text-xs text-text-muted">
-          <MapPin className="w-4 h-4 text-accent-primary" />
-          <select
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            aria-label="Select city"
-            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm text-text-primary"
+        {/* Clean Horizontal Controls */}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label className="inline-flex items-center gap-1.5 border-b border-border-strong pb-1.5">
+            <MapPin className="w-3.5 h-3.5 text-accent-primary" />
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              aria-label="Select city"
+              className="bg-transparent text-sm text-text-primary focus:outline-none"
+            >
+              {CITY_PRESETS.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name} ({c.country})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={detectNearestCity}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle hover:border-accent-gold transition-colors"
           >
-            {CITY_PRESETS.map((c) => (
-              <option key={c.name} value={c.name}>{c.name} ({c.country})</option>
+            <LocateFixed className="w-3.5 h-3.5 text-accent-primary" /> Detect
+          </button>
+          <label className="inline-flex items-center gap-1.5 border-b border-border-strong pb-1.5">
+            <Calendar className="w-3.5 h-3.5 text-accent-gold" />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              aria-label="Select date"
+              className="bg-transparent text-sm text-text-primary focus:outline-none"
+            />
+          </label>
+          <div className="inline-flex rounded-full border border-border-subtle overflow-hidden">
+            {(['purnimanta', 'amanta'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTradition(t)}
+                className={`px-3 py-1.5 capitalize transition-colors ${
+                  tradition === t
+                    ? 'bg-accent-primary text-parchment font-medium'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {t}
+              </button>
             ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          onClick={detectNearestCity}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
-        >
-          <LocateFixed className="w-3.5 h-3.5 text-accent-primary" /> Detect City
-        </button>
-        <label className="flex items-center gap-2 text-xs text-text-muted">
-          <Calendar className="w-4 h-4 text-accent-gold" />
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="Select date"
-            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm text-text-primary"
-          />
-        </label>
-        <div className="inline-flex rounded-lg border border-border-subtle overflow-hidden text-xs ml-auto">
-          <button
-            type="button"
-            onClick={() => setTradition('purnimanta')}
-            className={`px-3 py-1.5 ${tradition === 'purnimanta' ? 'bg-accent-primary text-parchment font-medium' : 'bg-bg-surface text-text-secondary'}`}
-          >
-            Purnimanta
-          </button>
-          <button
-            type="button"
-            onClick={() => setTradition('amanta')}
-            className={`px-3 py-1.5 ${tradition === 'amanta' ? 'bg-accent-primary text-parchment font-medium' : 'bg-bg-surface text-text-secondary'}`}
-          >
-            Amanta
-          </button>
+          </div>
         </div>
       </div>
 
-      {geoMsg && <p role="status" className="text-xs text-accent-sandalwood">{geoMsg}</p>}
+      {/* Interactive 7-Day Lunar Week Strip (Zero Cards) */}
+      {weekDays.length > 0 && (
+        <nav
+          aria-label="Select day of week"
+          className="grid grid-cols-7 border-b border-border-subtle divide-x divide-border-subtle/50 overflow-x-auto"
+        >
+          {weekDays.map((d) => {
+            const active = d.iso === date;
+            return (
+              <button
+                key={d.iso}
+                type="button"
+                onClick={() => setDate(d.iso)}
+                className={`relative py-3 px-1 flex flex-col items-center gap-0.5 transition-colors ${
+                  active
+                    ? 'text-text-primary bg-bg-surface/65'
+                    : 'text-text-muted hover:text-text-primary hover:bg-bg-surface/30'
+                }`}
+              >
+                <span className="text-[10px] tracking-[0.14em] font-mono">{d.dayShort}</span>
+                <span className="font-display text-xl sm:text-2xl font-semibold tabular-nums leading-tight">
+                  {d.dayNum}
+                </span>
+                <span className="hidden sm:block text-[9px] tracking-[0.16em] text-accent-gold font-mono">
+                  {d.monthShort}
+                </span>
+                {active && (
+                  <span aria-hidden="true" className="absolute bottom-0 inset-x-0 h-[2px] bg-accent-primary" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {geoMsg && (
+        <p role="status" className="text-xs text-accent-sandalwood">
+          {geoMsg}
+        </p>
+      )}
 
       {loading || !data ? (
-        <div className="h-64 rounded-2xl border border-border-subtle bg-bg-surface animate-pulse" />
+        <div className="h-72 rounded-2xl bg-bg-surface animate-pulse" />
       ) : (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {monthLabel && (
-              <span className="px-3 py-1 rounded-full bg-bg-surface border border-border-subtle text-xs font-medium">
-                {monthLabel} ({tradition === 'amanta' ? 'Amanta' : 'Purnimanta'})
-              </span>
-            )}
-            {data.specialObservances.map((obs) => (
-              <span key={obs} className="px-3 py-1 rounded-full bg-accent-primary/10 border border-accent-primary/30 text-accent-primary text-xs font-medium">
-                {obs}
-              </span>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { label: 'Tithi', value: data.tithi, sub: data.paksha },
-              { label: 'Nakshatra', value: data.nakshatra, sub: 'Lunar Mansion' },
-              { label: 'Yoga', value: data.yoga, sub: 'Luni-Solar Combination' },
-              { label: 'Karana', value: data.karana, sub: 'Half-Tithi' },
-              { label: 'Brahma Muhurta', value: data.brahmaMuhurta || '—', sub: 'Auspicious dawn meditation' },
-              { label: 'Abhijit Muhurat', value: data.abhijitMuhurat, sub: 'Auspicious midday window' },
-              { label: 'Rahu Kaal', value: data.rahuKaal, sub: 'Avoid new beginnings' },
-              { label: 'Gulika Kaal', value: data.gulikaKaal || '—', sub: 'Daily planetary period' },
-              { label: 'Yamaganda', value: data.yamaganda || '—', sub: 'Avoid major launches' },
-            ].map((item) => (
-              <div key={item.label} className="rounded-xl border border-border-subtle bg-bg-elevated p-5 space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-text-muted">{item.label}</span>
-                <p className="font-display text-xl font-semibold text-text-primary">{item.value}</p>
-                <p className="text-xs text-text-secondary">{item.sub}</p>
+        <div className="space-y-10">
+          {/* Sculptural Solar & Lunar Broadsheet Header Slab */}
+          <section className="sanctuary-slab rounded-2xl p-7 sm:p-10 space-y-8">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/12 pb-6">
+              <div className="space-y-1.5">
+                <p className="text-[11px] uppercase tracking-[0.24em] text-[#d4a853]">
+                  {data.weekday} • {data.city} ({data.timezone})
+                </p>
+                <h2 className="font-display text-3xl sm:text-5xl font-semibold text-[#f5efe6]">
+                  {data.tithi}
+                </h2>
+                <p className="text-sm text-[#c4b49f]">
+                  {data.paksha}
+                  {monthLabel ? ` • ${monthLabel} (${tradition === 'amanta' ? 'Amanta' : 'Purnimanta'})` : ''}
+                </p>
               </div>
-            ))}
-          </div>
+              {data.specialObservances.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {data.specialObservances.map((obs) => (
+                    <span
+                      key={obs}
+                      className="px-3 py-1 rounded-full border border-[#d4a853]/45 text-[#e8c67e] text-xs font-medium"
+                    >
+                      {obs}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-border-subtle bg-bg-surface p-5 flex items-center gap-4">
-              <Sunrise className="w-6 h-6 text-accent-saffron" />
-              <div>
-                <span className="block text-xs text-text-muted">Sunrise ({data.timezone})</span>
-                <span className="font-display text-2xl font-semibold">{data.sunrise}</span>
+            {/* Solar Horizon Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center">
+              <div className="flex items-center gap-3">
+                <Sunrise className="w-6 h-6 text-[#e09142] shrink-0" />
+                <div>
+                  <span className="block text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">
+                    Sunrise
+                  </span>
+                  <span className="font-display text-2xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
+                    {data.sunrise}
+                  </span>
+                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#e09142]" />
+                <span className="flex-1 h-px bg-gradient-to-r from-[#e09142]/70 via-[#d4a853]/40 to-[#c74732]/70" />
+                <span className="text-[10px] uppercase tracking-[0.2em] text-[#b4a490]">
+                  {data.nakshatra}
+                </span>
+                <span className="flex-1 h-px bg-gradient-to-r from-[#c74732]/70 via-[#d4a853]/40 to-[#e09142]/70" />
+                <span className="w-2 h-2 rounded-full bg-[#e06d3d]" />
+              </div>
+              <div className="flex items-center gap-3 sm:justify-end">
+                <Sunset className="w-6 h-6 text-[#e06d3d] shrink-0" />
+                <div>
+                  <span className="block text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">
+                    Sunset
+                  </span>
+                  <span className="font-display text-2xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
+                    {data.sunset}
+                  </span>
+                </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border-subtle bg-bg-surface p-5 flex items-center gap-4">
-              <Sunset className="w-6 h-6 text-accent-primary" />
-              <div>
-                <span className="block text-xs text-text-muted">Sunset ({data.timezone})</span>
-                <span className="font-display text-2xl font-semibold">{data.sunset}</span>
-              </div>
-            </div>
+          </section>
+
+          {/* 2-Column Almanac Broadsheet Ledger */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
+            <section className="space-y-4">
+              <h2 className="editorial-eyebrow pb-2 border-b border-border-subtle">
+                Pancha-Anga Elements
+              </h2>
+              <dl className="divide-y divide-border-subtle">
+                {[
+                  { label: 'Tithi', value: data.tithi, sub: data.paksha },
+                  { label: 'Nakshatra', value: data.nakshatra, sub: 'Lunar Mansion' },
+                  { label: 'Yoga', value: data.yoga, sub: 'Luni-Solar Combination' },
+                  { label: 'Karana', value: data.karana, sub: 'Half-Tithi' },
+                ].map((row) => (
+                  <div key={row.label} className="py-4 flex items-baseline justify-between gap-4">
+                    <div>
+                      <dt className="text-sm font-medium text-text-primary">{row.label}</dt>
+                      <p className="text-xs text-text-muted">{row.sub}</p>
+                    </div>
+                    <dd className="font-display text-2xl font-semibold text-text-primary text-right">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="editorial-eyebrow pb-2 border-b border-border-subtle">
+                Auspicious &amp; Cautionary Timings
+              </h2>
+              <dl className="divide-y divide-border-subtle">
+                {[
+                  { label: 'Brahma Muhurta', value: data.brahmaMuhurta || '—', sub: 'Dawn meditation window', good: true },
+                  { label: 'Abhijit Muhurat', value: data.abhijitMuhurat, sub: 'Auspicious midday period', good: true },
+                  { label: 'Rahu Kaal', value: data.rahuKaal, sub: 'Avoid new beginnings', good: false },
+                  { label: 'Gulika Kaal', value: data.gulikaKaal || '—', sub: 'Daily planetary period', good: false },
+                  { label: 'Yamaganda', value: data.yamaganda || '—', sub: 'Avoid major launches', good: false },
+                ].map((row) => (
+                  <div key={row.label} className="py-4 flex items-baseline justify-between gap-4">
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                          row.good ? 'bg-emerald-600' : 'bg-accent-primary'
+                        }`}
+                      />
+                      <div>
+                        <dt className="text-sm font-medium text-text-primary">{row.label}</dt>
+                        <p className="text-xs text-text-muted">{row.sub}</p>
+                      </div>
+                    </div>
+                    <dd className="font-mono text-sm font-medium text-text-primary tabular-nums text-right">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           </div>
 
           {festivals.length > 0 && (
-            <div className="rounded-xl border border-accent-gold/40 bg-bg-elevated p-5 space-y-2">
-              <h2 className="font-display text-xl font-semibold flex items-center gap-2">
+            <section className="border-t border-accent-gold/45 pt-6 space-y-3">
+              <h2 className="font-display text-2xl font-semibold flex items-center gap-2 text-text-primary">
                 <Sun className="w-4 h-4 text-accent-gold" /> Observances on {data.date}
               </h2>
-              {festivals.map((f) => (
-                <div key={f.slug} className="text-sm">
-                  <strong className="text-text-primary">{f.name}:</strong>{' '}
-                  <span className="text-text-secondary">{f.description}</span>
-                </div>
-              ))}
-            </div>
+              <div className="space-y-2">
+                {festivals.map((f) => (
+                  <p key={f.slug} className="text-sm text-text-secondary font-serif">
+                    <strong className="text-text-primary font-display text-lg mr-2">{f.name}</strong>
+                    {f.description}
+                  </p>
+                ))}
+              </div>
+            </section>
           )}
 
-          <footer className="text-xs text-text-muted border-t border-border-subtle pt-4 space-y-1">
-            <p><strong>Calculation Source:</strong> {data.sourceInfo} {data.isAdminOverride ? '(Admin-verified override)' : ''}</p>
-            <p><strong>Weekday:</strong> {data.weekday} • <strong>Updated:</strong> {new Date(data.lastUpdated).toLocaleString()}</p>
-          </footer>
+          {/* Expandable Calculation Provenance */}
+          <details className="border-t border-border-subtle pt-4 group text-xs text-text-muted">
+            <summary className="list-none flex items-center justify-between cursor-pointer py-1 hover:text-text-primary transition-colors">
+              <span className="uppercase tracking-[0.2em] font-medium">
+                Calculation Source &amp; Astronomical Notes
+              </span>
+              <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="pt-3 space-y-1 max-w-2xl leading-relaxed">
+              <p>
+                <strong className="text-text-primary">Source:</strong> {data.sourceInfo}{' '}
+                {data.isAdminOverride ? '(Admin-verified override)' : ''}
+              </p>
+              <p>
+                <strong className="text-text-primary">Tradition:</strong>{' '}
+                {tradition === 'amanta'
+                  ? 'Amanta (lunar month ends on Amavasya)'
+                  : 'Purnimanta (lunar month ends on Purnima)'}
+              </p>
+              <p>
+                <strong className="text-text-primary">Last updated:</strong>{' '}
+                {new Date(data.lastUpdated).toLocaleString()}
+              </p>
+            </div>
+          </details>
         </div>
       )}
     </div>

@@ -91,9 +91,9 @@ describe('Integration: Audit Log Immutability Trigger', () => {
   });
 });
 
-describe('Integration: MCP Server Registry (6 domains, 31 tools)', () => {
-  it('registers all 31 schema-validated tools across 6 domains', () => {
-    expect(ALL_MCP_TOOLS.length).toBe(31);
+describe('Integration: MCP Server Registry (6 domains, 37 tools)', () => {
+  it('registers all 37 schema-validated tools across 6 domains', () => {
+    expect(ALL_MCP_TOOLS.length).toBe(37);
     const domains = new Set(ALL_MCP_TOOLS.map((t) => t.domain));
     expect(domains.size).toBe(6);
   });

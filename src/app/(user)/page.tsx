@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BookOpen, Calendar, CircleDot, Compass, Flame, ListMusic, Sparkles, Sun } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Sun } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
 import { calculatePanchang } from '@/lib/panchang/calculator';
 import { getUserSession } from '@/lib/security/session';
@@ -54,163 +54,249 @@ export default async function UserHomePage() {
     // Graceful render before initial DB seed
   }
 
-  return (
-    <div className="space-y-10">
-      {/* Serene Sanctuary Hero */}
-      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-10 shadow-sanctuary">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <PraharHomeStrip />
-            <h1 className="font-display text-3xl sm:text-5xl font-semibold text-text-primary leading-tight">
-              {dict.home.heroTitle}
-            </h1>
-            <p className="font-serif text-base sm:text-lg text-text-secondary max-w-2xl leading-relaxed">
-              {dict.home.heroSubtitle}
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href="/library"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-accent-primary text-parchment text-sm font-medium hover:opacity-95 transition"
-              >
-                <BookOpen className="w-4 h-4" />
-                {dict.home.openLibrary}
-              </Link>
-              <Link
-                href="/japamala"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border-subtle bg-bg-surface text-text-primary text-sm font-medium hover:border-accent-gold transition"
-              >
-                <CircleDot className="w-4 h-4 text-accent-saffron" />
-                {dict.home.startJapamala}
-              </Link>
-              <Link
-                href="/companion"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border-subtle bg-bg-surface text-text-primary text-sm font-medium hover:border-accent-gold transition"
-              >
-                <Compass className="w-4 h-4 text-accent-gold" />
-                {dict.home.askCompanion}
-              </Link>
-            </div>
-          </div>
+  const spotlight = featured[0];
+  const restFeatured = featured.slice(1);
 
-          {/* Today's Panchang Panel */}
-          <div className="lg:col-span-5 rounded-xl border border-border-subtle bg-bg-surface p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sun className="w-4 h-4 text-accent-saffron shrink-0" />
-                <h2 className="font-display text-lg font-semibold">{dict.home.todaysPanchang}</h2>
-              </div>
-              <span className="text-xs text-text-muted">{panchang.city} • {panchang.date}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.tithi}</span>
-                <span className="font-medium text-text-primary">{panchang.tithi}</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.nakshatra}</span>
-                <span className="font-medium text-text-primary">{panchang.nakshatra}</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.sunriseSunset}</span>
-                <span className="font-medium text-text-primary text-xs">{panchang.sunrise} / {panchang.sunset}</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.rahuKaal}</span>
-                <span className="font-medium text-text-primary text-xs">{panchang.rahuKaal}</span>
-              </div>
-            </div>
+  return (
+    <div className="space-y-16 sm:space-y-20">
+      {/* BAND 1 — Asymmetric Editorial Opening (Zero Boxed Hero Card) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center pt-2">
+        <div className="lg:col-span-7 space-y-6">
+          <PraharHomeStrip />
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-[4.15rem] font-semibold text-text-primary leading-[1.04] tracking-[-0.02em]">
+            {dict.home.heroTitle}
+          </h1>
+          <p className="font-serif text-base sm:text-lg text-text-secondary max-w-xl leading-relaxed">
+            {dict.home.heroSubtitle}
+          </p>
+          <div className="flex flex-wrap items-center gap-6 pt-2">
             <Link
-              href="/panchang"
-              className="block text-center text-xs font-medium text-accent-primary hover:underline pt-1"
+              href="/library"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent-primary hover:bg-accent-primary-hover text-parchment text-sm font-medium transition-colors"
             >
-              {dict.home.fullPanchangLink}
+              <BookOpen className="w-4 h-4" />
+              {dict.home.openLibrary}
+            </Link>
+            <Link
+              href="/japamala"
+              className="text-sm font-medium text-text-primary border-b border-border-strong hover:border-accent-primary pb-0.5 transition-colors"
+            >
+              {dict.home.startJapamala}
+            </Link>
+            <Link
+              href="/companion"
+              className="text-sm font-medium text-text-secondary hover:text-accent-primary border-b border-transparent hover:border-accent-gold pb-0.5 transition-colors"
+            >
+              {dict.home.askCompanion}
             </Link>
           </div>
         </div>
-      </section>
 
-      {/* Quick Spiritual Paths */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { href: '/nitya', title: dict.home.quickNityaTitle, desc: dict.home.quickNityaDesc, icon: ListMusic },
-          { href: '/puja', title: dict.home.quickPujaTitle, desc: dict.home.quickPujaDesc, icon: Flame },
-          { href: '/festivals', title: dict.home.quickFestivalsTitle, desc: dict.home.quickFestivalsDesc, icon: Sparkles },
-          { href: '/cards', title: dict.home.quickCardsTitle, desc: dict.home.quickCardsDesc, icon: Calendar },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
+        {/* Sculptural Deep Temple-Stone Panchang Almanac Plate */}
+        <aside className="lg:col-span-5 sanctuary-slab rounded-2xl p-6 sm:p-7 space-y-5">
+          <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/12">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#d4a853] font-medium">
+                <Sun className="w-3.5 h-3.5" />
+                {dict.home.todaysPanchang}
+              </div>
+              <p className="text-xs text-[#a89885]">
+                {panchang.city} • {panchang.date}
+              </p>
+            </div>
             <Link
-              key={card.href}
-              href={card.href}
-              className="p-4 rounded-xl border border-border-subtle bg-bg-elevated hover:border-accent-gold/70 transition flex flex-col gap-2"
+              href="/panchang"
+              aria-label={dict.home.fullPanchangLink}
+              className="p-2 rounded-full border border-white/15 text-[#d4a853] hover:bg-white/10 transition-colors"
             >
-              <Icon className="w-5 h-5 text-accent-primary" />
-              <h3 className="font-display text-lg font-semibold text-text-primary">{card.title}</h3>
-              <p className="text-xs text-text-secondary">{card.desc}</p>
+              <ArrowUpRight className="w-4 h-4" />
             </Link>
-          );
-        })}
+          </div>
+
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
+            <div className="space-y-1">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">{dict.home.tithi}</dt>
+              <dd className="font-display text-xl font-semibold text-[#f5efe6] leading-tight">
+                {panchang.tithi}
+              </dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">{dict.home.nakshatra}</dt>
+              <dd className="font-display text-xl font-semibold text-[#f5efe6] leading-tight">
+                {panchang.nakshatra}
+              </dd>
+            </div>
+            <div className="space-y-1 pt-4 border-t border-white/10">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">{dict.home.sunriseSunset}</dt>
+              <dd className="text-xs font-medium text-[#e7dccd] tabular-nums">
+                {panchang.sunrise} / {panchang.sunset}
+              </dd>
+            </div>
+            <div className="space-y-1 pt-4 border-t border-white/10">
+              <dt className="text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">{dict.home.rahuKaal}</dt>
+              <dd className="text-xs font-medium text-[#e09142] tabular-nums">{panchang.rahuKaal}</dd>
+            </div>
+          </dl>
+
+          <Link
+            href="/panchang"
+            className="block pt-2 text-[11px] uppercase tracking-[0.2em] text-[#d4a853] hover:text-[#f0c975] transition-colors"
+          >
+            {dict.home.fullPanchangLink}
+          </Link>
+        </aside>
       </section>
 
-      {/* Featured Verified Scriptures */}
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
+      {/* BAND 2 — Numbered Architectural Index Strip (Zero Card Grid) */}
+      <section
+        aria-label="Core sanctuary practices"
+        className="border-y border-border-subtle grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle"
+      >
+        {[
+          { num: '01', href: '/nitya', title: dict.home.quickNityaTitle, desc: dict.home.quickNityaDesc },
+          { num: '02', href: '/puja', title: dict.home.quickPujaTitle, desc: dict.home.quickPujaDesc },
+          { num: '03', href: '/festivals', title: dict.home.quickFestivalsTitle, desc: dict.home.quickFestivalsDesc },
+          { num: '04', href: '/cards', title: dict.home.quickCardsTitle, desc: dict.home.quickCardsDesc },
+        ].map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="group py-6 sm:px-6 first:sm:pl-0 last:sm:pr-0 flex flex-col gap-2 hover:bg-bg-surface/40 transition-colors"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] text-accent-gold tracking-wider">{item.num}</span>
+              <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-accent-primary transition-colors" />
+            </div>
+            <h2 className="font-display text-2xl font-semibold text-text-primary">{item.title}</h2>
+            <p className="text-xs text-text-secondary leading-relaxed">{item.desc}</p>
+          </Link>
+        ))}
+      </section>
+
+      {/* BAND 3 — Asymmetric Magazine Spread for Featured Sacred Texts */}
+      <section className="space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-4">
+          <div className="space-y-1">
+            <p className="editorial-eyebrow">Curated Archive</p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary">
               {dict.home.featuredTitle}
             </h2>
-            <p className="text-sm text-text-secondary">
-              {dict.home.featuredSubtitle}
-            </p>
           </div>
-          <Link href="/library" className="text-sm text-accent-primary font-medium hover:underline">
+          <Link
+            href="/library"
+            className="text-xs uppercase tracking-[0.2em] font-medium text-accent-primary hover:underline underline-offset-4"
+          >
             {dict.common.viewAll} →
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {featured.map((item) => (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Spotlight Folio — Flush Editorial Plate (No Rounded Box Border) */}
+          {spotlight && (
             <Link
-              key={item.slug}
-              href={`/reader/${item.slug}`}
-              className="rounded-xl border border-border-subtle bg-bg-elevated p-5 hover:border-accent-gold transition flex flex-col gap-2"
+              href={`/reader/${spotlight.slug}`}
+              className="lg:col-span-5 group bg-bg-surface/65 border-l-2 border-accent-primary hover:bg-bg-surface transition-colors p-7 sm:p-9 space-y-5"
             >
-              <div className="flex items-center justify-between text-xs">
-                <span className="uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--badge-bg)] text-[var(--badge-text)] font-medium">
-                  {item.category.replace('_', ' ')}
-                </span>
-                <span className="text-text-muted">{item.duration_minutes} {dict.common.minutes} • {item.original_language}</span>
+              <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-accent-sandalwood">
+                <span>{spotlight.category.replace('_', ' ')}</span>
+                <span>{spotlight.duration_minutes} {dict.common.minutes}</span>
               </div>
-              <h3 className="font-display text-xl font-semibold text-text-primary">{item.title}</h3>
-              {item.subtitle && (
-                <p className="text-xs text-text-secondary line-clamp-2">{item.subtitle}</p>
+              <h3 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary group-hover:text-accent-primary transition-colors leading-tight">
+                {spotlight.title}
+              </h3>
+              {spotlight.subtitle && (
+                <p className="font-serif text-sm sm:text-base text-text-secondary leading-relaxed">
+                  {spotlight.subtitle}
+                </p>
               )}
-              <div className="pt-2 mt-auto flex items-center justify-between text-xs text-text-muted">
-                <span>{item.deity || 'Universal'}</span>
-                <span className="text-accent-primary font-medium">{dict.common.read} →</span>
+              <div className="pt-6 border-t border-border-subtle flex items-center justify-between text-xs">
+                <span className="text-text-muted">
+                  {spotlight.deity || 'Universal'} • {spotlight.original_language}
+                </span>
+                <span className="font-medium text-accent-primary">{dict.common.read} →</span>
               </div>
             </Link>
-          ))}
+          )}
+
+          {/* Hairline-Ruled Editorial Catalog List */}
+          <div className="lg:col-span-7 divide-y divide-border-subtle border-y border-border-subtle">
+            {restFeatured.map((item, idx) => (
+              <Link
+                key={item.slug}
+                href={`/reader/${item.slug}`}
+                className="group py-5 flex items-baseline justify-between gap-4 hover:bg-bg-surface/40 px-2 -mx-2 transition-colors"
+              >
+                <div className="flex items-baseline gap-4 min-w-0">
+                  <span className="font-mono text-[11px] text-accent-gold shrink-0">
+                    {String(idx + 2).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-2xl font-semibold text-text-primary group-hover:text-accent-primary transition-colors truncate">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-text-muted mt-0.5 truncate">
+                      {item.category.replace('_', ' ')} • {item.deity || 'Universal'} • {item.original_language}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0 text-xs">
+                  <span className="hidden sm:inline text-text-muted tabular-nums">
+                    {item.duration_minutes} {dict.common.minutes}
+                  </span>
+                  <span className="text-accent-primary font-medium">{dict.common.read} →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Upcoming Observances */}
+      {/* BAND 4 — Upcoming Observances Editorial Calendar Strip */}
       {upcomingFestivals.length > 0 && (
-        <section className="rounded-xl border border-border-subtle bg-bg-surface p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-semibold">{dict.home.upcomingFestivals}</h2>
-            <Link href="/festivals" className="text-sm text-accent-primary hover:underline">
+        <section className="space-y-6 pt-2">
+          <div className="flex items-end justify-between border-b border-border-subtle pb-4">
+            <div className="space-y-1">
+              <p className="editorial-eyebrow">Lunar Almanac</p>
+              <h2 className="font-display text-3xl font-semibold text-text-primary">
+                {dict.home.upcomingFestivals}
+              </h2>
+            </div>
+            <Link
+              href="/festivals"
+              className="text-xs uppercase tracking-[0.2em] font-medium text-accent-primary hover:underline underline-offset-4"
+            >
               {dict.home.fullCalendar}
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {upcomingFestivals.map((f) => (
-              <div key={f.slug} className="rounded-lg border border-border-subtle bg-bg-elevated p-4 space-y-1">
-                <span className="text-xs font-medium text-accent-saffron">{f.festival_date}</span>
-                <h3 className="font-display text-lg font-semibold">{f.name}</h3>
-                <p className="text-xs text-text-muted">{f.tithi_name || f.category}</p>
-              </div>
-            ))}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
+            {upcomingFestivals.map((f) => {
+              const dt = new Date(`${f.festival_date}T00:00:00`);
+              const day = Number.isNaN(dt.getTime()) ? f.festival_date : String(dt.getDate()).padStart(2, '0');
+              const month = Number.isNaN(dt.getTime())
+                ? ''
+                : dt.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+              return (
+                <Link
+                  key={f.slug}
+                  href="/festivals"
+                  className="group border-t-2 border-border-strong hover:border-accent-primary pt-4 space-y-1.5 transition-colors"
+                >
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-display text-4xl font-semibold text-text-primary tabular-nums leading-none">
+                      {day}
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-accent-gold">
+                      {month}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl font-semibold text-text-primary group-hover:text-accent-primary transition-colors">
+                    {f.name}
+                  </h3>
+                  <p className="text-xs text-text-muted">{f.tithi_name || f.category}</p>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

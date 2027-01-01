@@ -2,7 +2,16 @@
 
 import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronLeft, ChevronRight, CheckSquare, Flame, Square, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CheckSquare,
+  Flame,
+  Square,
+  X,
+} from 'lucide-react';
 import { playTempleBell } from '@/lib/audio/chimes';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
@@ -65,7 +74,9 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
     let lock: { release: () => Promise<void> } | null = null;
     (navigator as unknown as { wakeLock: { request: (t: string) => Promise<{ release: () => Promise<void> }> } })
       .wakeLock.request('screen')
-      .then((l) => { lock = l; })
+      .then((l) => {
+        lock = l;
+      })
       .catch(() => undefined);
     return () => {
       lock?.release().catch(() => undefined);
@@ -86,33 +97,60 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
     });
   };
 
-  if (!puja) return <div className="py-12 text-center text-text-muted">Loading Puja guide…</div>;
+  if (!puja) return <div className="py-16 text-center text-text-muted font-serif">Loading Puja guide…</div>;
 
   const activeStep = puja.steps[stepIdx];
+  const samagriList = puja.samagri || [];
+  const gatheredCount = samagriList.filter((item) => checked.has(`samagri:${item}`)).length;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <Link href="/puja" className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary">
+    <div className="space-y-10 pb-16">
+      <Link
+        href="/puja"
+        className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors"
+      >
         <ArrowLeft className="w-3.5 h-3.5" /> All Puja Guides
       </Link>
 
-      <header className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-8 space-y-4">
-        <span className="text-xs uppercase tracking-[0.18em] text-accent-sandalwood">
-          {puja.deity} • {puja.duration_minutes} min • {puja.difficulty}
-        </span>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{puja.title}</h1>
-        <p className="font-serif text-sm text-text-secondary">{puja.overview}</p>
-        <p className="text-xs text-text-muted"><strong>Preparation:</strong> {puja.preparation}</p>
+      {/* Open Editorial Title Header (Zero Boxed Card) */}
+      <header className="border-b border-border-subtle pb-8 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <p className="editorial-eyebrow">
+              {puja.deity} • {puja.duration_minutes} min • {puja.difficulty}
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-text-primary">
+              {puja.title}
+            </h1>
+            <p className="font-serif text-base text-text-secondary leading-relaxed">
+              {puja.overview}
+            </p>
+            <p className="text-xs text-text-muted">
+              <strong className="text-text-primary">Preparation:</strong> {puja.preparation}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStepIdx(0);
+              setPlayerActive(true);
+              playTempleBell();
+            }}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent-primary hover:bg-accent-primary-hover text-parchment text-sm font-medium shrink-0 transition-colors"
+          >
+            <Flame className="w-4 h-4" /> Start Guided Puja Mode
+          </button>
+        </div>
 
-        {/* Optional Sankalpa Personalization */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+        {/* Underline Personal Sankalpa Inputs */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-2xl pt-2">
           <input
             type="text"
             aria-label="Your name for Sankalpa"
             placeholder="Your Name (optional)"
             value={devoteeName}
             onChange={(e) => setDevoteeName(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs"
+            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
           />
           <input
             type="text"
@@ -120,7 +158,7 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
             placeholder="City (optional)"
             value={sankalpaCity}
             onChange={(e) => setSankalpaCity(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs"
+            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
           />
           <input
             type="text"
@@ -128,107 +166,131 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
             placeholder="Intention (e.g. family peace)"
             value={sankalpaWish}
             onChange={(e) => setSankalpaWish(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs"
+            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
           />
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setStepIdx(0);
-            setPlayerActive(true);
-            playTempleBell();
-          }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-accent-primary text-parchment text-sm font-medium"
-        >
-          <Flame className="w-4 h-4" /> Start Guided Puja Mode
-        </button>
       </header>
 
-      {/* Persisted Samagri Checklist */}
-      <section className="rounded-xl border border-border-subtle bg-bg-surface p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-semibold">Samagri Checklist</h2>
-          <span className="text-xs text-text-muted">Saved automatically</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {(puja.samagri || []).map((item) => {
-            const k = `samagri:${item}`;
-            const on = checked.has(k);
-            return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => toggle(k)}
-                className="flex items-center gap-2 text-left text-xs p-2.5 rounded-lg bg-bg-elevated border border-border-subtle"
-              >
-                {on ? <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" /> : <Square className="w-4 h-4 text-text-muted shrink-0" />}
-                <span className={on ? 'line-through text-text-muted' : 'text-text-primary'}>{item}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {/* Asymmetric 2-Column Ritual Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+        {/* Left Sticky Samagri Ledger */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+          <div className="flex items-baseline justify-between border-b border-border-subtle pb-2">
+            <h2 className="editorial-eyebrow">Samagri Checklist</h2>
+            <span className="font-mono text-[11px] text-accent-gold tabular-nums">
+              {gatheredCount} / {samagriList.length}
+            </span>
+          </div>
+          <div className="divide-y divide-border-subtle/70">
+            {samagriList.map((item) => {
+              const k = `samagri:${item}`;
+              const on = checked.has(k);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => toggle(k)}
+                  className="w-full flex items-center gap-3 text-left text-xs py-2.5 hover:text-accent-primary transition-colors"
+                >
+                  {on ? (
+                    <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <Square className="w-4 h-4 text-text-muted shrink-0" />
+                  )}
+                  <span className={on ? 'line-through text-text-muted' : 'text-text-primary'}>
+                    {item}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
 
-      {/* Ritual Steps Overview */}
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-semibold">Step-by-Step Vidhi</h2>
-        {puja.steps.map((st) => (
-          <article key={st.step_number} className="rounded-xl border border-border-subtle bg-bg-elevated p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs text-accent-sandalwood">
-              <span>Step {st.step_number}</span>
-              <span>~{st.duration_minutes} min</span>
-            </div>
-            <h3 className="font-display text-xl font-semibold">{st.title}</h3>
-            <p className="text-sm text-text-secondary font-serif">{st.instruction}</p>
-            {st.mantra_text && (
-              <div className="rounded-lg bg-bg-surface border border-border-subtle p-4 space-y-1.5">
-                <p className="devanagari-text text-lg text-text-primary">{st.mantra_text}</p>
-                {st.mantra_transliteration && <p className="text-xs italic text-text-secondary">{st.mantra_transliteration}</p>}
-                {st.mantra_meaning && <p className="text-xs text-text-muted">{st.mantra_meaning}</p>}
-              </div>
-            )}
-          </article>
-        ))}
-      </section>
+        {/* Right Continuous Numbered Vidhi */}
+        <section className="lg:col-span-8 space-y-4">
+          <h2 className="editorial-eyebrow border-b border-border-subtle pb-2">
+            Step-by-Step Vidhi
+          </h2>
+          <div className="divide-y divide-border-subtle">
+            {puja.steps.map((st) => (
+              <article key={st.step_number} className="py-7 space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-xs text-accent-gold">
+                      {String(st.step_number).padStart(2, '0')}
+                    </span>
+                    <h3 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
+                      {st.title}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-mono text-text-muted shrink-0 tabular-nums">
+                    ~{st.duration_minutes}m
+                  </span>
+                </div>
+                <p className="text-sm sm:text-base text-text-secondary font-serif leading-relaxed pl-7">
+                  {st.instruction}
+                </p>
+                {st.mantra_text && (
+                  <div className="ml-7 border-l-2 border-accent-gold pl-5 py-2 space-y-1.5 bg-bg-surface/40">
+                    <p className="devanagari-text text-xl text-text-primary">{st.mantra_text}</p>
+                    {st.mantra_transliteration && (
+                      <p className="text-xs italic font-serif text-text-secondary">
+                        {st.mantra_transliteration}
+                      </p>
+                    )}
+                    {st.mantra_meaning && (
+                      <p className="text-xs text-text-muted">{st.mantra_meaning}</p>
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
 
-      {puja.regional_variations && (
-        <div className="rounded-xl border border-border-subtle bg-bg-surface p-4 text-xs text-text-secondary">
-          <strong className="text-text-primary">Regional Variations:</strong> {puja.regional_variations}
-        </div>
-      )}
+          {puja.regional_variations && (
+            <p className="border-t border-border-subtle pt-5 text-xs text-text-secondary leading-relaxed">
+              <strong className="text-text-primary">Regional Variations:</strong>{' '}
+              {puja.regional_variations}
+            </p>
+          )}
+        </section>
+      </div>
 
-      {/* Full-Screen Guided Puja Player Overlay (At-Home Purohit Mode) */}
+      {/* Full-Screen Guided Puja Player Overlay */}
       {playerActive && activeStep && (
         <div className="fixed inset-0 z-50 bg-bg-page flex flex-col p-6 overflow-y-auto">
           <div className="max-w-2xl w-full mx-auto flex-1 flex flex-col gap-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-widest text-accent-sandalwood">
+              <span className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">
                 {puja.title} • Step {stepIdx + 1} of {puja.steps.length}
               </span>
               <button
                 type="button"
                 aria-label="Exit Guided Puja Mode"
                 onClick={() => setPlayerActive(false)}
-                className="p-2 rounded-full border border-border-subtle bg-bg-surface"
+                className="p-2 rounded-full border border-border-subtle"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="h-2 rounded-full bg-bg-surface overflow-hidden">
+            <div className="h-[3px] bg-border-subtle overflow-hidden">
               <div
                 className="h-full bg-accent-saffron transition-all"
                 style={{ width: `${Math.round(((stepIdx + 1) / puja.steps.length) * 100)}%` }}
               />
             </div>
 
-            <div className="flex-1 flex flex-col justify-center space-y-5">
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary">{activeStep.title}</h2>
-              <p className="font-serif text-lg text-text-secondary leading-relaxed">{activeStep.instruction}</p>
+            <div className="flex-1 flex flex-col justify-center space-y-6">
+              <h2 className="font-display text-4xl sm:text-5xl font-semibold text-text-primary">
+                {activeStep.title}
+              </h2>
+              <p className="font-serif text-lg text-text-secondary leading-relaxed">
+                {activeStep.instruction}
+              </p>
 
               {(devoteeName || sankalpaCity || sankalpaWish) && stepIdx === 0 && (
-                <div className="rounded-xl border border-accent-gold/40 bg-bg-surface p-4 text-sm text-text-primary">
+                <div className="border-l-2 border-accent-gold pl-4 py-2 text-sm text-text-primary">
                   <strong>Personal Sankalpa:</strong> I{devoteeName ? `, ${devoteeName},` : ''}{' '}
                   {sankalpaCity ? `residing in ${sankalpaCity},` : ''} humbly offer this {puja.title}{' '}
                   {sankalpaWish ? `for ${sankalpaWish}.` : 'with devotion and gratitude.'}
@@ -236,10 +298,14 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
               )}
 
               {activeStep.mantra_text && (
-                <div className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-2 text-center">
-                  <p className="devanagari-text text-2xl sm:text-3xl text-text-primary">{activeStep.mantra_text}</p>
+                <div className="border-y border-border-subtle py-8 space-y-2 text-center">
+                  <p className="devanagari-text text-2xl sm:text-3xl text-text-primary">
+                    {activeStep.mantra_text}
+                  </p>
                   {activeStep.mantra_transliteration && (
-                    <p className="font-serif italic text-sm text-text-secondary">{activeStep.mantra_transliteration}</p>
+                    <p className="font-serif italic text-sm text-text-secondary">
+                      {activeStep.mantra_transliteration}
+                    </p>
                   )}
                   {activeStep.mantra_meaning && (
                     <p className="text-xs text-text-muted">{activeStep.mantra_meaning}</p>
@@ -253,7 +319,7 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
                 type="button"
                 disabled={stepIdx === 0}
                 onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-full border border-border-subtle bg-bg-surface text-sm disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-full border border-border-strong text-sm disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" /> Previous
               </button>
@@ -277,7 +343,7 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
                   }}
                   className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-emerald-700 text-white text-sm font-medium"
                 >
-                  Complete Puja 🙏
+                  <CheckCircle2 className="w-4 h-4" /> Complete Puja
                 </button>
               )}
             </div>

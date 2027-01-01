@@ -4,11 +4,39 @@ import { getDb } from '@/lib/db/client';
 import { requireAdmin } from '@/lib/security/rbac';
 import { newId } from '@/lib/security/password';
 import { createBulkJob, processBulkJob, requiredPermissionsForBulk } from '@/lib/bulk/engine';
+import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/pagination';
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireAdmin('bulk.execute');
   if (!auth.ok) return auth.response;
+
+  const { searchParams } = new URL(req.url);
+  const status = searchParams.get('status')?.trim();
+  const entity = searchParams.get('entity')?.trim();
+  const { page, pageSize, offset } = parsePaginationParams(searchParams, {
+    defaultPageSize: 20,
+    maxPageSize: 100,
+  });
+
+  const conds = ['1 = 1'];
+  const params: unknown[] = [];
+  if (status && status !== 'all') {
+    params.push(status);
+    conds.push(`j.status = $${params.length}`);
+  }
+  if (entity && entity !== 'all') {
+    params.push(entity);
+    conds.push(`j.target_entity = $${params.length}`);
+  }
+
+  const where = conds.join(' AND ');
   const db = getDb();
+  const countRes = await db.query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM bulk_jobs j WHERE ${where}`,
+    params
+  );
+
+  params.push(pageSize, offset);
   const res = await db.query(
     `SELECT j.id, j.idempotency_key, j.operation_type, j.target_entity, j.requires_approval,
             j.status, j.chunk_size, j.total_count, j.processed_count, j.succeeded_count,
@@ -17,9 +45,19 @@ export async function GET() {
             a.email AS initiated_by_email
      FROM bulk_jobs j
      LEFT JOIN admin_users a ON a.id = j.initiated_by_admin_id
-     ORDER BY j.created_at DESC LIMIT 50`
+     WHERE ${where}
+     ORDER BY j.created_at DESC, j.id ASC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
   );
-  return NextResponse.json({ items: res.rows });
+  return NextResponse.json(
+    buildPaginatedResponse({
+      items: res.rows,
+      total: Number(countRes.rows[0]?.count || 0),
+      page,
+      pageSize,
+    })
+  );
 }
 
 const CreateJobSchema = z.object({

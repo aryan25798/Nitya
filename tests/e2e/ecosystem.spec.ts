@@ -89,7 +89,7 @@ test.describe('Superadmin Portal E2E Journeys', () => {
     await page.getByRole('link', { name: 'Scriptures', exact: true }).click();
     await expect(page).toHaveURL(/\/superadmin\/scriptures/);
     await expect(page.getByText('Scriptures Management')).toBeVisible();
-    await expect(page.getByText('Hanuman Chalisa')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Hanuman Chalisa')).toBeVisible();
 
     // Bulk CRUD Wizard dry-run
     await page.getByRole('link', { name: 'Bulk CRUD & Jobs' }).click();

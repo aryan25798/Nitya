@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, Lock } from 'lucide-react';
 import { useLanguage } from '@/components/i18n/LanguageContext';
 import LanguageSelector from '@/components/i18n/LanguageSelector';
+import BrandMark from '@/components/ui/BrandMark';
 
 export default function SuperadminLoginPage() {
   const { dict } = useLanguage();
@@ -43,31 +44,39 @@ export default function SuperadminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 space-y-6 shadow-2xl">
-        <div className="flex justify-end">
-          <LanguageSelector variant="compact" dark syncCloud={false} ariaLabel={dict.common.languageLabel} />
-        </div>
-        <div className="space-y-2 text-center">
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-6 h-6 text-amber-400" />
+    <div className="admin-portal min-h-screen flex flex-col items-center justify-center p-4 relative">
+      <div className="absolute top-5 right-5">
+        <LanguageSelector variant="compact" dark syncCloud={false} ariaLabel={dict.common.languageLabel} />
+      </div>
+
+      <div className="w-full max-w-[440px] border border-[#2d2620] border-t-2 border-t-[#d4a853] bg-[#181411] p-8 sm:p-10 space-y-7 shadow-[0_36px_90px_-30px_rgba(0,0,0,0.85)] sanctuary-enter">
+        <BrandMark label={dict.common.brand} tagline={dict.admin.controlCenter} variant="admin" />
+
+        <div className="h-px bg-[#2d2620]" />
+
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.26em] text-[#d4a853] font-medium">
+            <ShieldCheck className="w-3.5 h-3.5" /> Restricted Access
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{dict.admin.loginTitle}</h1>
-          <p className="text-xs text-slate-400">
-            {dict.admin.loginSubtitle}
-          </p>
+          <h1 className="font-display text-4xl font-semibold text-[#f2eae0] tracking-tight leading-none">
+            {dict.admin.loginTitle}
+          </h1>
+          <p className="text-xs text-[#9c8c79] leading-relaxed">{dict.admin.loginSubtitle}</p>
         </div>
 
         {error && (
-          <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+          <div
+            role="alert"
+            className="border-l-2 border-[#c74732] bg-[#c74732]/12 px-4 py-2.5 text-xs text-[#f6cdc4]"
+          >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="admin-email" className="block text-xs font-medium text-slate-300 mb-1.5">
-              Administrator ID / Email
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-1">
+            <label htmlFor="admin-email" className="block text-[10px] uppercase tracking-[0.2em] font-medium text-[#b5a593]">
+              {dict.admin.adminIdLabel}
             </label>
             <input
               id="admin-email"
@@ -77,13 +86,13 @@ export default function SuperadminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+              className="w-full h-11 px-0 bg-transparent border-b border-[#463a30] focus:border-[#d4a853] text-sm text-[#f2eae0] placeholder:text-[#6f6050] focus:outline-none transition-colors"
             />
           </div>
 
-          <div>
-            <label htmlFor="admin-password" className="block text-xs font-medium text-slate-300 mb-1.5">
-              Password
+          <div className="space-y-1">
+            <label htmlFor="admin-password" className="block text-[10px] uppercase tracking-[0.2em] font-medium text-[#b5a593]">
+              {dict.admin.passwordLabel}
             </label>
             <input
               id="admin-password"
@@ -93,13 +102,13 @@ export default function SuperadminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+              className="w-full h-11 px-0 bg-transparent border-b border-[#463a30] focus:border-[#d4a853] text-sm text-[#f2eae0] placeholder:text-[#6f6050] focus:outline-none transition-colors"
             />
           </div>
 
           {mfaRequired && (
-            <div>
-              <label htmlFor="admin-totp" className="block text-xs font-medium text-slate-300 mb-1.5">
+            <div className="space-y-1">
+              <label htmlFor="admin-totp" className="block text-[10px] uppercase tracking-[0.2em] font-medium text-[#b5a593]">
                 6-Digit MFA Code
               </label>
               <input
@@ -111,7 +120,7 @@ export default function SuperadminLoginPage() {
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value)}
                 placeholder="123456"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-700 bg-slate-950 text-sm text-white tracking-widest"
+                className="w-full h-11 px-0 bg-transparent border-b border-[#463a30] focus:border-[#d4a853] text-sm text-[#f2eae0] tracking-[0.3em] focus:outline-none"
               />
             </div>
           )}
@@ -119,14 +128,14 @@ export default function SuperadminLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold transition flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full h-11 bg-[#d4a853] hover:bg-[#e2b866] text-[#14110e] text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60 mt-2"
           >
             <Lock className="w-4 h-4" />
-            {loading ? 'Verifying…' : 'Sign In to Control Center'}
+            {loading ? 'Verifying…' : dict.admin.loginButton}
           </button>
         </form>
 
-        <p className="text-[11px] text-center text-slate-500">
+        <p className="text-[11px] text-center text-[#7c6d5d] pt-2 border-t border-[#2d2620]">
           Authorized personnel only • Role-Based Access Control enforced server-side.
         </p>
       </div>

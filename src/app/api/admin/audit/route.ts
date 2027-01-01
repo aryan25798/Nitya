@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
 import { requireAdmin } from '@/lib/security/rbac';
+import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/pagination';
 
 export async function GET(req: Request) {
   const auth = await requireAdmin('audit.read');
@@ -10,9 +11,10 @@ export async function GET(req: Request) {
   const q = searchParams.get('q')?.trim();
   const result = searchParams.get('result');
   const entity = searchParams.get('entity');
-  const page = Math.max(1, Number(searchParams.get('page') || 1));
-  const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 30)));
-  const offset = (page - 1) * pageSize;
+  const { page, pageSize, offset } = parsePaginationParams(searchParams, {
+    defaultPageSize: 20,
+    maxPageSize: 100,
+  });
 
   const conds = ['1 = 1'];
   const params: unknown[] = [];
@@ -35,14 +37,17 @@ export async function GET(req: Request) {
   const countRes = await db.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM audit_logs WHERE ${where}`, params);
   params.push(pageSize, offset);
   const rowsRes = await db.query(
-    `SELECT * FROM audit_logs WHERE ${where} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT id, actor_type, actor_email, action, target_entity, target_id, result, reason, created_at
+     FROM audit_logs WHERE ${where} ORDER BY created_at DESC, id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
 
-  return NextResponse.json({
-    items: rowsRes.rows,
-    total: Number(countRes.rows[0]?.count || 0),
-    page,
-    pageSize,
-  });
+  return NextResponse.json(
+    buildPaginatedResponse({
+      items: rowsRes.rows,
+      total: Number(countRes.rows[0]?.count || 0),
+      page,
+      pageSize,
+    })
+  );
 }

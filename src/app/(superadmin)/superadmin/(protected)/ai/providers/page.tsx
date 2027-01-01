@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Cpu } from 'lucide-react';
+import { ProviderBadge } from '@/components/ui/BrandLogos';
 
 interface ProviderHealth {
   provider: string;
@@ -58,7 +58,7 @@ export default function AdminAiProvidersPage() {
         {providers.map((p) => (
           <div key={p.provider} className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-white uppercase flex items-center gap-2"><Cpu className="w-4 h-4 text-amber-400" /> {p.provider}</h2>
+              <h2 className="text-sm"><ProviderBadge provider={p.provider} /></h2>
               <span className={`px-2 py-0.5 rounded text-[10px] uppercase ${p.healthy ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}`}>
                 {p.keyConfigured ? (p.healthy ? 'Healthy' : 'Degraded') : 'Key Not Set'}
               </span>

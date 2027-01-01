@@ -9,6 +9,8 @@ import {
   Compass,
   Copy,
   Download,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   Repeat,
@@ -79,7 +81,20 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
   const [fontSize, setFontSize] = useState<keyof typeof FONT_SIZES>('md');
   const [savedOffline, setSavedOffline] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
+  const [distractionFree, setDistractionFree] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - window.innerHeight;
+      if (total <= 0) setScrollProgress(0);
+      else setScrollProgress(Math.min(100, Math.max(0, (window.scrollY / total) * 100)));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Audio / Browser TTS Playback Engine
   const [isPlaying, setIsPlaying] = useState(false);
@@ -299,7 +314,15 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
   const audioUrl = scripture.audioAssets?.find((a) => typeof a?.url === 'string' && a.url.startsWith('http'))?.url;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-36 lg:pb-28">
+    <div className={`${distractionFree ? 'max-w-4xl' : 'max-w-3xl'} mx-auto space-y-6 pb-36 lg:pb-28 transition-all duration-200`}>
+      {/* Subtle Top Hairline Reading Progress Bar */}
+      <div aria-hidden="true" className="fixed top-0 inset-x-0 h-[2px] z-50 bg-transparent pointer-events-none">
+        <div
+          className="h-full bg-gradient-to-r from-accent-gold via-accent-saffron to-accent-primary transition-[width] duration-150"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
+
       {toast && (
         <div
           role="status"
@@ -314,27 +337,38 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
       </Link>
 
       {/* Scripture Header */}
-      <header className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-8 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="uppercase tracking-wider px-2.5 py-0.5 rounded bg-[var(--badge-bg)] text-[var(--badge-text)] font-medium">
+      {/* Open-Book Manuscript Title Plate */}
+      <header className="max-w-3xl mx-auto text-center py-4 sm:py-8 space-y-5 border-b border-border-subtle">
+        <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] uppercase tracking-[0.2em]">
+          <span className="text-accent-sandalwood font-medium">
             {scripture.category.replace('_', ' ')}
           </span>
+          <span className="text-border-strong">•</span>
           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3.5 h-3.5" /> Traditional Verified
           </span>
+          <span className="text-border-strong">•</span>
           <span className="text-text-muted">{scripture.original_language} • {scripture.verses.length} verses</span>
         </div>
 
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary">{scripture.title}</h1>
-        {scripture.subtitle && <p className="devanagari-text text-base text-accent-sandalwood">{scripture.subtitle}</p>}
-        {scripture.summary && <p className="font-serif text-sm text-text-secondary leading-relaxed">{scripture.summary}</p>}
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold text-text-primary tracking-tight">
+          {scripture.title}
+        </h1>
+        {scripture.subtitle && (
+          <p className="devanagari-text text-lg text-accent-sandalwood">{scripture.subtitle}</p>
+        )}
+        {scripture.summary && (
+          <p className="font-serif text-sm sm:text-base text-text-secondary leading-relaxed max-w-2xl mx-auto">
+            {scripture.summary}
+          </p>
+        )}
 
-        {/* Reader Action Bar */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle">
+        {/* Quiet Editorial Action Bar */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
           <button
             type="button"
             onClick={handleSaveOffline}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
           >
             {savedOffline ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Download className="w-3.5 h-3.5" />}
             {savedOffline ? 'Saved Offline' : 'Save Offline'}
@@ -342,24 +376,36 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           <button
             type="button"
             onClick={() => handleBookmark(0)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
           >
             <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-accent-primary text-accent-primary' : ''}`} />
             {bookmarked ? 'Saved' : 'Save Prayer'}
           </button>
           <Link
             href={`/cards?slug=${encodeURIComponent(scripture.slug)}&verse=1`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
           >
             <Share2 className="w-3.5 h-3.5" />
             Verse Card
           </Link>
+          <button
+            type="button"
+            onClick={() => setDistractionFree((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs transition-colors ${
+              distractionFree
+                ? 'border-accent-primary bg-accent-primary text-parchment'
+                : 'border-border-subtle text-text-secondary hover:text-text-primary hover:border-accent-gold'
+            }`}
+          >
+            {distractionFree ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {distractionFree ? 'Standard View' : 'Focus Reading'}
+          </button>
         </div>
       </header>
 
       {/* Licensed Studio Audio Player (when audio_assets URL is configured) */}
       {audioUrl && (
-        <div className="rounded-xl border border-accent-gold/40 bg-bg-surface p-4 space-y-2">
+        <div className="max-w-3xl mx-auto border border-accent-gold/40 bg-bg-surface/70 rounded-xl p-4 space-y-2">
           <p className="text-xs font-medium text-text-primary flex items-center gap-1.5">
             <Volume2 className="w-4 h-4 text-accent-gold" /> Authentic Studio Recitation
           </p>
@@ -367,10 +413,10 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         </div>
       )}
 
-      {/* Typography & Layer Controls */}
-      <div className="rounded-xl border border-border-subtle bg-bg-surface p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bg-elevated border border-border-subtle font-medium">
+      {/* Minimal Hairline Reading Toolbar */}
+      <div className="max-w-3xl mx-auto py-3 border-b border-border-subtle flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-elevated/80 font-medium">
             <span className="text-text-muted">{dict.reader.meaningLanguage}:</span>
             <select
               aria-label={dict.reader.meaningLanguage}
@@ -388,8 +434,8 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           <button
             type="button"
             onClick={() => setShowTranslit(!showTranslit)}
-            className={`px-2.5 py-1 rounded-full border ${
-              showTranslit ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
+            className={`px-3 py-1.5 rounded-full border transition-colors ${
+              showTranslit ? 'bg-accent-primary text-parchment border-accent-primary' : 'border-border-subtle text-text-secondary'
             }`}
           >
             {dict.reader.transliteration}
@@ -397,8 +443,8 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           <button
             type="button"
             onClick={() => setShowWords(!showWords)}
-            className={`px-2.5 py-1 rounded-full border ${
-              showWords ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
+            className={`px-3 py-1.5 rounded-full border transition-colors ${
+              showWords ? 'bg-accent-primary text-parchment border-accent-primary' : 'border-border-subtle text-text-secondary'
             }`}
           >
             {dict.reader.wordByWord}
@@ -406,8 +452,8 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           <button
             type="button"
             onClick={() => setShowMeaning(!showMeaning)}
-            className={`px-2.5 py-1 rounded-full border ${
-              showMeaning ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
+            className={`px-3 py-1.5 rounded-full border transition-colors ${
+              showMeaning ? 'bg-accent-primary text-parchment border-accent-primary' : 'border-border-subtle text-text-secondary'
             }`}
           >
             {dict.reader.meaning}
@@ -419,8 +465,10 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               key={sz}
               type="button"
               onClick={() => setFontSize(sz)}
-              className={`px-2 py-1 rounded uppercase ${
-                fontSize === sz ? 'bg-stone text-parchment' : 'bg-bg-elevated border border-border-subtle'
+              className={`px-2 py-1 rounded text-[11px] uppercase transition-colors ${
+                fontSize === sz
+                  ? 'bg-stone text-parchment font-medium'
+                  : 'text-text-muted hover:text-text-primary'
               }`}
             >
               {sz}
@@ -429,29 +477,26 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
-      {/* Verses */}
-      <div className="space-y-5">
+      {/* Continuous Open-Book Verses */}
+      <div className="max-w-3xl mx-auto divide-y divide-border-subtle/80">
         {scripture.verses.map((v, idx) => {
           const active = isPlaying && activeVerseIdx === idx;
-          // NEVER silently substitute another language when the selected translation is missing!
           const tr = v.translations?.[lang];
           const availableLangs = SUPPORTED_LANGUAGES.filter((code) => Boolean(v.translations?.[code]?.fullMeaning));
           return (
             <article
               key={v.id}
               id={`verse-${v.verse_number}`}
-              className={`rounded-2xl border p-5 sm:p-8 space-y-4 transition ${
-                active
-                  ? 'border-accent-saffron bg-bg-elevated shadow-diya'
-                  : 'border-border-subtle bg-bg-elevated'
+              className={`py-10 sm:py-12 space-y-5 transition-colors px-2 sm:px-6 -mx-2 sm:-mx-6 ${
+                active ? 'bg-accent-gold/10 rounded-xl' : ''
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
-                <span className="font-medium text-accent-sandalwood">
+                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent-sandalwood">
                   {v.section_title || `Verse ${v.verse_number}`}
                   {v.meter ? ` • ${v.meter}` : ''}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => handleBookmark(v.verse_number)}
@@ -478,7 +523,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
                   <button
                     type="button"
                     onClick={() => openStudyLens(v)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border-subtle bg-bg-surface text-[11px] text-text-primary hover:border-accent-gold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border-subtle text-[11px] text-text-primary hover:border-accent-gold ml-1"
                   >
                     <Compass className="w-3 h-3 text-accent-gold" /> Explain
                   </button>
@@ -490,36 +535,36 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               </p>
 
               {showTranslit && v.transliterations?.IAST && (
-                <p className="font-serif italic text-sm sm:text-base text-center whitespace-pre-line text-text-secondary">
+                <p className="font-serif italic text-sm sm:text-base text-center whitespace-pre-line text-text-muted">
                   {v.transliterations.IAST}
                 </p>
               )}
 
               {showWords && tr?.wordByWord && tr.wordByWord.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-border-subtle/70">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 pt-4 max-w-2xl mx-auto">
                   {tr.wordByWord.map((w, i) => (
-                    <div key={i} className="text-xs bg-bg-surface rounded-lg px-3 py-2 border border-border-subtle/60">
-                      <span className="font-medium text-text-primary">{w.word}: </span>
-                      <span className="text-text-secondary">{w.meaning}</span>
+                    <div key={i} className="text-xs py-1.5 border-b border-border-subtle/60 flex justify-between gap-2">
+                      <span className="font-medium text-text-primary">{w.word}</span>
+                      <span className="text-text-secondary text-right">{w.meaning}</span>
                     </div>
                   ))}
                 </div>
               )}
 
               {showMeaning && tr?.fullMeaning ? (
-                <div className="pt-3 border-t border-border-subtle/70 space-y-1">
-                  <span className="text-[10px] uppercase tracking-widest text-text-muted">
+                <div className="pt-4 max-w-2xl mx-auto text-center space-y-1.5">
+                  <span className="block text-[10px] uppercase tracking-[0.22em] text-accent-gold">
                     {tr.provenance === 'ai_assisted' ? dict.reader.aiAssistedMeaning : dict.reader.verifiedMeaning}
                   </span>
-                  <p className="font-serif text-sm sm:text-base text-text-secondary leading-relaxed">
+                  <p className="font-serif text-base sm:text-lg text-text-secondary leading-relaxed">
                     {tr.fullMeaning}
                   </p>
                 </div>
               ) : showMeaning ? (
-                <div className="pt-3 border-t border-border-subtle/70 rounded-xl bg-bg-surface/80 p-3.5 space-y-2 text-xs">
+                <div className="pt-4 max-w-2xl mx-auto rounded-xl bg-bg-surface/75 p-4 space-y-2 text-xs text-center">
                   <p className="font-medium text-text-primary">{dict.reader.missingTranslationTitle}</p>
                   <p className="text-text-secondary leading-relaxed">{dict.reader.missingTranslationBody}</p>
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
                     {availableLangs.map((code) => (
                       <button
                         key={code}
@@ -545,30 +590,30 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         })}
       </div>
 
-      {/* Scholarly Attribution Footer */}
-      <footer className="rounded-xl border border-border-subtle bg-bg-surface p-5 text-xs text-text-muted space-y-1">
-        <p><strong className="text-text-primary">Source Attribution:</strong> {scripture.source_name || 'Traditional Public Domain Heritage'}</p>
-        {scripture.author_or_lineage && <p><strong className="text-text-primary">Author / Lineage:</strong> {scripture.author_or_lineage}</p>}
+      {/* Scholarly Attribution Colophon */}
+      <footer className="max-w-3xl mx-auto border-t border-border-subtle pt-6 text-xs text-text-muted space-y-1 text-center">
+        <p><strong className="text-text-primary">Source:</strong> {scripture.source_name || 'Traditional Public Domain Heritage'}</p>
+        {scripture.author_or_lineage && <p><strong className="text-text-primary">Lineage:</strong> {scripture.author_or_lineage}</p>}
         <p><strong className="text-text-primary">License:</strong> {scripture.copyright_info}</p>
       </footer>
 
-      {/* Sticky Bottom Mini Audio Player */}
-      <div className="fixed bottom-16 lg:bottom-4 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none">
-        <div className="max-w-3xl mx-auto pointer-events-auto rounded-2xl border border-border-subtle bg-bg-elevated/95 backdrop-blur shadow-sanctuary p-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
+      {/* Sculptural Temple-Stone Floating Audio Bar */}
+      <div className="fixed bottom-20 lg:bottom-5 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none">
+        <div className="max-w-2xl mx-auto pointer-events-auto sanctuary-slab rounded-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={toggleAudio}
               aria-label={isPlaying ? 'Pause recitation' : 'Play recitation'}
-              className="w-9 h-9 rounded-full bg-accent-primary text-parchment flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-full bg-[#d4a853] hover:bg-[#e3ba68] text-[#161210] flex items-center justify-center shrink-0 transition-colors"
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
             <div className="text-left">
-              <p className="text-xs font-medium text-text-primary">
+              <p className="text-xs font-medium text-[#f5efe6]">
                 Verse {activeVerseIdx + 1} / {scripture.verses.length}
               </p>
-              <p className="text-[10px] text-text-muted">
+              <p className="text-[10px] text-[#b4a490]">
                 Devanagari TTS • Repeat {repeatCount + 1}/{repeatTarget}
               </p>
             </div>
@@ -578,20 +623,22 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               aria-label="Playback speed"
               value={rate}
               onChange={(e) => setRate(Number(e.target.value))}
-              className="px-2 py-1 rounded border border-border-subtle bg-bg-surface"
+              className="px-2 py-1 rounded-full border border-white/15 bg-[#241e19] text-[#f5efe6]"
             >
               <option value={0.75}>0.75×</option>
               <option value={0.95}>1.0×</option>
               <option value={1.25}>1.25×</option>
             </select>
-            <Repeat className="w-3.5 h-3.5 text-text-muted hidden sm:inline" />
+            <Repeat className="w-3.5 h-3.5 text-[#a89885] hidden sm:inline" />
             {([1, 3, 11, 108] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRepeatTarget(r)}
-                className={`px-2 py-1 rounded border ${
-                  repeatTarget === r ? 'bg-accent-gold/20 border-accent-gold text-text-primary font-medium' : 'border-border-subtle bg-bg-surface'
+                className={`px-2 py-1 rounded-full border transition-colors ${
+                  repeatTarget === r
+                    ? 'bg-[#d4a853]/25 border-[#d4a853] text-[#f5efe6] font-medium'
+                    : 'border-white/15 text-[#b4a490] hover:text-white'
                 }`}
               >
                 {r}×

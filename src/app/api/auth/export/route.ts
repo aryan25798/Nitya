@@ -28,6 +28,8 @@ export async function GET(req: Request) {
     japamalaSessions,
     japamalaGoals,
     reminders,
+    nityaEntries,
+    sankalpas,
     conversations,
   ] = await Promise.all([
     db.query(
@@ -43,6 +45,8 @@ export async function GET(req: Request) {
     db.query('SELECT * FROM japamala_sessions WHERE user_id = $1 ORDER BY session_date DESC', [user.userId]),
     db.query('SELECT * FROM japamala_goals WHERE user_id = $1', [user.userId]),
     db.query('SELECT * FROM reminders WHERE user_id = $1 ORDER BY created_at DESC', [user.userId]),
+    db.query('SELECT * FROM nitya_entries WHERE user_id = $1 ORDER BY display_order ASC, created_at DESC', [user.userId]),
+    db.query('SELECT * FROM sankalpas WHERE user_id = $1 ORDER BY created_at DESC', [user.userId]),
     db.query(
       'SELECT id, title, provider, model, status, total_tokens, created_at, last_activity_at FROM ai_conversations WHERE user_id = $1 ORDER BY created_at ASC',
       [user.userId]
@@ -94,6 +98,8 @@ export async function GET(req: Request) {
     japamalaSessions: japamalaSessions.rows,
     japamalaGoals: japamalaGoals.rows,
     reminders: reminders.rows,
+    nityaEntries: nityaEntries.rows,
+    sankalpas: sankalpas.rows,
     aiConversations: conversations.rows,
     aiMessages: aiMessages.rows,
   };

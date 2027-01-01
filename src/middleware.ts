@@ -54,6 +54,8 @@ function applySecurityHeaders(response: NextResponse, pathname: string): NextRes
     pathname.startsWith('/api/nitya') ||
     pathname.startsWith('/api/japamala') ||
     pathname.startsWith('/api/reminders') ||
+    pathname.startsWith('/api/search') ||
+    pathname.startsWith('/api/user') ||
     pathname.startsWith('/api/sync')
   ) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');

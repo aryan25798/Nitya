@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
 import { getUserSession } from '@/lib/security/session';
 import { normalizeMultilingualQuery } from '@/lib/i18n/search';
+import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/pagination';
+
+const ALLOWED_SORTS = ['featured', 'title_asc', 'title_desc', 'duration_asc', 'newest'] as const;
 
 export async function GET(req: Request) {
   const user = await getUserSession();
@@ -12,8 +15,13 @@ export async function GET(req: Request) {
   const language = searchParams.get('language')?.trim();
   const q = searchParams.get('q')?.trim();
   const featured = searchParams.get('featured');
-  const limit = Math.min(100, Math.max(1, Number(searchParams.get('limit') || 50)));
-  const offset = Math.max(0, Number(searchParams.get('offset') || 0));
+
+  const { page, pageSize, offset, sort } = parsePaginationParams(searchParams, {
+    defaultPageSize: 12,
+    maxPageSize: 100,
+    allowedSorts: ALLOWED_SORTS,
+    defaultSort: 'featured',
+  });
 
   const conditions: string[] = [`s.publication_status = 'published'`];
   const params: unknown[] = [];
@@ -48,6 +56,17 @@ export async function GET(req: Request) {
     }
   }
 
+  const orderBy =
+    sort === 'title_asc'
+      ? 's.title ASC, s.id ASC'
+      : sort === 'title_desc'
+        ? 's.title DESC, s.id ASC'
+        : sort === 'duration_asc'
+          ? 's.duration_minutes ASC, s.title ASC'
+          : sort === 'newest'
+            ? 's.updated_at DESC, s.title ASC'
+            : 's.is_featured DESC, s.title ASC, s.id ASC';
+
   const where = conditions.join(' AND ');
   const db = getDb();
 
@@ -56,33 +75,36 @@ export async function GET(req: Request) {
     params
   );
 
-  params.push(limit, offset);
+  // Grouped LEFT JOIN replaces per-row correlated verse_count subquery
+  params.push(pageSize, offset);
   const rowsRes = await db.query(
-    `SELECT s.id, s.slug, s.title, s.subtitle, s.category, s.deity,
+    `WITH verse_counts AS (
+       SELECT scripture_id, COUNT(*)::int AS verse_count
+       FROM scripture_verses
+       GROUP BY scripture_id
+     )
+     SELECT s.id, s.slug, s.title, s.subtitle, s.category, s.deity,
             s.original_language, s.primary_script, s.summary, s.copyright_info,
             s.verification_status, s.is_featured, s.recommended_time,
             s.recommended_weekday, s.duration_minutes, s.tags, s.content_version,
             s.updated_at, c.name AS source_name, c.author_or_lineage,
-            (SELECT COUNT(*)::int FROM scripture_verses v WHERE v.scripture_id = s.id) AS verse_count
+            COALESCE(vc.verse_count, 0) AS verse_count
      FROM scriptures s
      LEFT JOIN content_sources c ON c.id = s.source_id
+     LEFT JOIN verse_counts vc ON vc.scripture_id = s.id
      WHERE ${where}
-     ORDER BY s.is_featured DESC, s.title ASC
+     ORDER BY ${orderBy}
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
 
   return NextResponse.json(
-    {
+    buildPaginatedResponse({
       items: rowsRes.rows,
       total: Number(countRes.rows[0]?.count || 0),
-      limit,
-      offset,
-    },
-    {
-      headers: {
-        'Cache-Control': 'private, no-store',
-      },
-    }
+      page,
+      pageSize,
+    }),
+    { headers: { 'Cache-Control': 'private, no-store' } }
   );
 }

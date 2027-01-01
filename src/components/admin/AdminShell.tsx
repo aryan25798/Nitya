@@ -8,6 +8,8 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
   Database,
   FileSearch,
@@ -25,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/components/i18n/LanguageContext';
 import LanguageSelector from '@/components/i18n/LanguageSelector';
+import BrandMark from '@/components/ui/BrandMark';
 
 interface AdminInfo {
   adminId: string;
@@ -34,59 +37,6 @@ interface AdminInfo {
   roleDisplayName: string;
   permissions: string[];
 }
-
-const NAV_GROUPS = [
-  {
-    label: 'Overview',
-    items: [
-      { href: '/superadmin', label: 'Dashboard', icon: LayoutDashboard, perm: undefined as string | undefined },
-      { href: '/api/health', label: 'Platform Health (JSON)', icon: Activity, perm: undefined as string | undefined },
-    ],
-  },
-  {
-    label: 'Content Management',
-    items: [
-      { href: '/superadmin/scriptures', label: 'Scriptures', icon: BookOpen, perm: 'scriptures.read' },
-      { href: '/superadmin/pujas', label: 'Puja Guides', icon: Flame, perm: 'pujas.manage' },
-    ],
-  },
-  {
-    label: 'User Management',
-    items: [
-      { href: '/superadmin/users', label: 'Users', icon: Users, perm: 'users.read' },
-    ],
-  },
-  {
-    label: 'Spiritual Features',
-    items: [
-      { href: '/superadmin/playlists', label: 'Playlists & Routines', icon: ListMusic, perm: 'playlists.read' },
-      { href: '/superadmin/panchang', label: 'Panchang & Festivals', icon: Calendar, perm: 'panchang.manage' },
-      { href: '/superadmin/reminders', label: 'Reminders', icon: Bell, perm: 'reminders.manage' },
-    ],
-  },
-  {
-    label: 'AI Management',
-    items: [
-      { href: '/superadmin/ai/conversations', label: 'Conversations', icon: MessageSquare, perm: 'conversations.read' },
-      { href: '/superadmin/ai/providers', label: 'AI Providers', icon: Cpu, perm: 'ai.configure' },
-      { href: '/superadmin/ai/mcp', label: 'MCP Registry', icon: Server, perm: 'mcp.manage' },
-    ],
-  },
-  {
-    label: 'Data Operations',
-    items: [
-      { href: '/superadmin/bulk', label: 'Bulk CRUD & Jobs', icon: Database, perm: 'bulk.execute' },
-    ],
-  },
-  {
-    label: 'Security & Settings',
-    items: [
-      { href: '/superadmin/security', label: 'RBAC & Sessions', icon: Shield, perm: 'roles.manage' },
-      { href: '/superadmin/audit', label: 'Audit Logs', icon: FileSearch, perm: 'audit.read' },
-      { href: '/superadmin/settings', label: 'Platform Settings', icon: Settings, perm: 'settings.manage' },
-    ],
-  },
-];
 
 export default function AdminShell({
   admin,
@@ -99,7 +49,57 @@ export default function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [navSearch, setNavSearch] = useState('');
+
+  const navGroups = [
+    {
+      label: dict.admin.groupOverview,
+      items: [
+        { href: '/superadmin', label: dict.admin.navDashboard, icon: LayoutDashboard, perm: undefined as string | undefined },
+        { href: '/api/health', label: dict.admin.navHealth, icon: Activity, perm: undefined as string | undefined },
+      ],
+    },
+    {
+      label: dict.admin.groupContent,
+      items: [
+        { href: '/superadmin/scriptures', label: dict.admin.navScriptures, icon: BookOpen, perm: 'scriptures.read' },
+        { href: '/superadmin/pujas', label: dict.admin.navPujas, icon: Flame, perm: 'pujas.manage' },
+      ],
+    },
+    {
+      label: dict.admin.groupUsers,
+      items: [{ href: '/superadmin/users', label: dict.admin.navUsers, icon: Users, perm: 'users.read' }],
+    },
+    {
+      label: dict.admin.groupFeatures,
+      items: [
+        { href: '/superadmin/playlists', label: dict.admin.navPlaylists, icon: ListMusic, perm: 'playlists.read' },
+        { href: '/superadmin/panchang', label: dict.admin.navPanchang, icon: Calendar, perm: 'panchang.manage' },
+        { href: '/superadmin/reminders', label: dict.admin.navReminders, icon: Bell, perm: 'reminders.manage' },
+      ],
+    },
+    {
+      label: dict.admin.groupAi,
+      items: [
+        { href: '/superadmin/ai/conversations', label: dict.admin.navConversations, icon: MessageSquare, perm: 'conversations.read' },
+        { href: '/superadmin/ai/providers', label: dict.admin.navProviders, icon: Cpu, perm: 'ai.configure' },
+        { href: '/superadmin/ai/mcp', label: dict.admin.navMcp, icon: Server, perm: 'mcp.manage' },
+      ],
+    },
+    {
+      label: dict.admin.groupOps,
+      items: [{ href: '/superadmin/bulk', label: dict.admin.navBulk, icon: Database, perm: 'bulk.execute' }],
+    },
+    {
+      label: dict.admin.groupSecurity,
+      items: [
+        { href: '/superadmin/security', label: dict.admin.navSecurity, icon: Shield, perm: 'roles.manage' },
+        { href: '/superadmin/audit', label: dict.admin.navAudit, icon: FileSearch, perm: 'audit.read' },
+        { href: '/superadmin/settings', label: dict.admin.navSettings, icon: Settings, perm: 'settings.manage' },
+      ],
+    },
+  ];
 
   const handleLogout = async () => {
     await fetch('/api/admin/auth/logout', { method: 'POST' });
@@ -107,44 +107,72 @@ export default function AdminShell({
     router.refresh();
   };
 
-  const filteredGroups = NAV_GROUPS.map((g) => ({
-    ...g,
-    items: g.items.filter(
-      (i) =>
-        (!i.perm || admin.permissions.includes(i.perm)) &&
-        i.label.toLowerCase().includes(navSearch.toLowerCase())
-    ),
-  })).filter((g) => g.items.length > 0);
+  const filteredGroups = navGroups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (i) =>
+          (!i.perm || admin.permissions.includes(i.perm)) &&
+          i.label.toLowerCase().includes(navSearch.toLowerCase())
+      ),
+    }))
+    .filter((g) => g.items.length > 0);
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-slate-900 border-r border-slate-800 text-slate-200">
-      <div className="h-16 px-4 border-b border-slate-800 flex items-center justify-between shrink-0">
-        <div>
-          <span className="font-semibold text-sm text-white block">NityaDham Admin</span>
-          <span className="text-[10px] uppercase tracking-wider text-amber-400">{admin.roleDisplayName}</span>
+  const flatItems = navGroups.flatMap((g) => g.items);
+  const currentItem = flatItems.find((i) =>
+    i.href === '/superadmin' ? pathname === '/superadmin' : pathname.startsWith(i.href)
+  );
+
+  const sidebarContent = (isMobile = false) => (
+    <div className="flex flex-col h-full bg-[#1a1613] border-r border-[#332b24] text-[#f0e8dc]">
+      <div className={`h-16 px-4 border-b border-[#332b24] flex items-center shrink-0 ${collapsed && !isMobile ? 'justify-center' : 'justify-between'}`}>
+        <Link href="/superadmin" className="min-w-0">
+          <BrandMark
+            label={dict.common.brand}
+            tagline=""
+            variant="admin"
+            compact={collapsed && !isMobile}
+          />
+        </Link>
+        {isMobile ? (
+          <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close admin menu" className="p-1.5 text-[#a69684] hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        ) : (
+          !collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse admin sidebar"
+              className="p-1.5 rounded-lg text-[#a69684] hover:text-[#f2eae0] hover:bg-[#251f1a]"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )
+        )}
+      </div>
+
+      {(!collapsed || isMobile) && (
+        <div className="p-3 border-b border-[#332b24]">
+          <input
+            type="search"
+            value={navSearch}
+            onChange={(e) => setNavSearch(e.target.value)}
+            placeholder={dict.admin.filterPlaceholder}
+            aria-label={dict.admin.filterPlaceholder}
+            className="w-full px-3 py-1.5 rounded-lg bg-[#12100e] border border-[#332b24] text-xs text-[#f0e8dc] placeholder:text-[#7f705f]"
+          />
         </div>
-        <button type="button" onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-slate-400">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+      )}
 
-      <div className="p-3 border-b border-slate-800">
-        <input
-          type="search"
-          value={navSearch}
-          onChange={(e) => setNavSearch(e.target.value)}
-          placeholder="Filter modules…"
-          aria-label="Filter admin navigation"
-          className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder:text-slate-500"
-        />
-      </div>
-
-      <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+      <nav aria-label="Superadmin navigation" className="flex-1 overflow-y-auto p-3 space-y-5">
         {filteredGroups.map((group) => (
           <div key={group.label} className="space-y-1">
-            <p className="px-2 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-              {group.label}
-            </p>
+            {(!collapsed || isMobile) && (
+              <p className="px-2.5 text-[10px] uppercase tracking-[0.18em] text-[#877867] font-semibold">
+                {group.label}
+              </p>
+            )}
             {group.items.map((item, idx) => {
               const Icon = item.icon;
               const active = item.href === '/superadmin' ? pathname === '/superadmin' : pathname.startsWith(item.href);
@@ -152,15 +180,18 @@ export default function AdminShell({
                 <Link
                   key={`${item.href}-${idx}`}
                   href={item.href}
+                  title={collapsed && !isMobile ? item.label : undefined}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition ${
+                  className={`flex items-center gap-2.5 rounded-lg text-xs transition min-h-[38px] ${
+                    collapsed && !isMobile ? 'justify-center px-0' : 'px-2.5 py-2'
+                  } ${
                     active
-                      ? 'bg-amber-500/15 text-amber-300 font-medium border border-amber-500/30'
-                      : 'text-slate-300 hover:bg-slate-800'
+                      ? 'bg-[#d4a853]/15 text-[#e8c67c] font-medium border border-[#d4a853]/35'
+                      : 'text-[#cec0af] hover:bg-[#251f1a] hover:text-[#f2eae0] border border-transparent'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  {item.label}
+                  {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
                 </Link>
               );
             })}
@@ -168,62 +199,84 @@ export default function AdminShell({
         ))}
       </nav>
 
-      <div className="p-3 border-t border-slate-800 space-y-2 shrink-0">
-        <div className="px-2 text-[11px] truncate text-slate-400">
-          <div className="font-medium text-slate-200 truncate">{admin.displayName}</div>
-          <div className="truncate">{admin.email}</div>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200"
-        >
-          <LogOut className="w-3.5 h-3.5" /> Sign Out
-        </button>
+      <div className="p-3 border-t border-[#332b24] space-y-2 shrink-0">
+        {collapsed && !isMobile ? (
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            aria-label="Expand admin sidebar"
+            className="w-full h-9 rounded-lg border border-[#332b24] bg-[#221d19] flex items-center justify-center text-[#cec0af] hover:text-white"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <>
+            <div className="px-2 text-[11px] truncate text-[#a69684]">
+              <div className="font-medium text-[#f2eae0] truncate">{admin.displayName}</div>
+              <div className="truncate">{admin.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#251f1a] hover:bg-[#312922] border border-[#3c3229] text-xs text-[#f2eae0] transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" /> {dict.admin.signOut}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex">
+    <div className="admin-portal min-h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
+      <aside
+        className={`hidden lg:block shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
+          collapsed ? 'w-[74px]' : 'w-64'
+        }`}
+      >
+        {sidebarContent(false)}
       </aside>
 
       {/* Mobile Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/60" onClick={() => setSidebarOpen(false)} />
-          <aside className="relative w-64 max-w-[82vw] h-full z-10">{sidebarContent}</aside>
+          <div className="fixed inset-0 bg-black/65 backdrop-blur-[1px]" onClick={() => setSidebarOpen(false)} />
+          <aside className="relative w-72 max-w-[84vw] h-full z-10">{sidebarContent(true)}</aside>
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 border-b border-slate-800 bg-slate-900/90 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3">
+        <header className="h-16 border-b border-[#332b24] bg-[#1a1613]/92 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin menu"
-              className="lg:hidden p-1.5 rounded-lg border border-slate-700 text-slate-300"
+              className="lg:hidden p-2 rounded-lg border border-[#3c3229] bg-[#221d19] text-[#f0e8dc] shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <span className="text-xs text-slate-400">
-              {dict.admin.controlCenter} • <strong className="text-amber-300">{admin.roleName}</strong>
-            </span>
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              <span className="hidden sm:inline text-[#877867] uppercase tracking-[0.16em]">
+                {dict.admin.controlCenter}
+              </span>
+              <span className="hidden sm:inline text-[#4b3f35]">/</span>
+              <span className="font-medium text-[#f2eae0] truncate">{currentItem?.label || dict.admin.navDashboard}</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2.5 shrink-0">
             <LanguageSelector variant="compact" dark syncCloud={false} ariaLabel={dict.common.languageLabel} />
-            <span className="text-[11px] text-slate-500 hidden sm:inline">
+            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full border border-[#d4a853]/30 bg-[#d4a853]/10 text-[11px] text-[#e0b96a] font-medium whitespace-nowrap">
               {admin.permissions.length} {dict.admin.activePermissions}
             </span>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto sanctuary-enter">
           {children}
         </main>
       </div>

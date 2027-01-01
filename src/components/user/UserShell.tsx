@@ -1,29 +1,33 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   Calendar,
+  ChevronDown,
+  CircleDot,
+  Compass,
   Flame,
   Home,
+  ListMusic,
   LogOut,
+  Menu,
   Moon,
+  Palette,
   Settings,
   Sparkles,
   Sun,
   WifiOff,
-  Compass,
-  ListMusic,
-  CircleDot,
-  Menu,
   X,
 } from 'lucide-react';
 import { CompanionProvider } from './CompanionContext';
 import GlobalCompanion from './GlobalCompanion';
 import { useLanguage } from '@/components/i18n/LanguageContext';
 import LanguageSelector from '@/components/i18n/LanguageSelector';
+import BrandMark from '@/components/ui/BrandMark';
+import GlobalSearch from '@/components/user/GlobalSearch';
 import type { AppLanguage } from '@/lib/i18n/types';
 
 export interface ShellUser {
@@ -45,17 +49,47 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
   const [seniorMode, setSeniorMode] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
 
-  const navItems = [
-    { href: '/', label: dict.nav.home, icon: Home },
-    { href: '/library', label: dict.nav.library, icon: BookOpen },
-    { href: '/nitya', label: dict.nav.nitya, icon: ListMusic },
-    { href: '/japamala', label: dict.nav.japamala, icon: CircleDot },
-    { href: '/panchang', label: dict.nav.panchang, icon: Calendar },
-    { href: '/festivals', label: dict.nav.festivals, icon: Sparkles },
-    { href: '/puja', label: dict.nav.puja, icon: Flame },
-    { href: '/companion', label: dict.nav.companion, icon: Compass },
+  const primaryNav = [
+    { href: '/', label: dict.nav.home, icon: Home, match: (p: string) => p === '/' },
+    { href: '/library', label: dict.nav.shortLibrary, icon: BookOpen, match: (p: string) => p.startsWith('/library') || p.startsWith('/reader') },
+    { href: '/nitya', label: dict.nav.nitya, icon: ListMusic, match: (p: string) => p.startsWith('/nitya') },
+    { href: '/japamala', label: dict.nav.japamala, icon: CircleDot, match: (p: string) => p.startsWith('/japamala') },
+    { href: '/panchang', label: dict.nav.panchang, icon: Calendar, match: (p: string) => p.startsWith('/panchang') },
+    { href: '/puja', label: dict.nav.puja, icon: Flame, match: (p: string) => p.startsWith('/puja') },
+    { href: '/festivals', label: dict.nav.festivals, icon: Sparkles, match: (p: string) => p.startsWith('/festivals') },
+    { href: '/cards', label: dict.nav.cards, icon: Palette, match: (p: string) => p.startsWith('/cards') },
+  ];
+
+  const drawerGroups = [
+    {
+      label: dict.nav.shortNitya,
+      items: [
+        { href: '/', label: dict.nav.home, icon: Home },
+        { href: '/nitya', label: dict.nav.nitya, icon: ListMusic },
+        { href: '/japamala', label: dict.nav.japamala, icon: CircleDot },
+      ],
+    },
+    {
+      label: dict.nav.shortLibrary,
+      items: [
+        { href: '/library', label: dict.nav.library, icon: BookOpen },
+        { href: '/panchang', label: dict.nav.panchang, icon: Calendar },
+        { href: '/festivals', label: dict.nav.festivals, icon: Sparkles },
+        { href: '/puja', label: dict.nav.puja, icon: Flame },
+        { href: '/cards', label: dict.nav.cards, icon: Palette },
+      ],
+    },
+    {
+      label: dict.companion.title,
+      items: [
+        { href: '/companion', label: dict.nav.companion, icon: Compass },
+        { href: '/settings', label: dict.nav.settings, icon: Settings },
+      ],
+    },
   ];
 
   const mobileBottom = [
@@ -85,6 +119,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
       setSeniorMode(true);
       document.documentElement.setAttribute('data-mode', 'senior');
     }
+
     setIsOffline(!navigator.onLine);
     const goOffline = () => setIsOffline(true);
     const goOnline = () => setIsOffline(false);
@@ -97,6 +132,26 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
     return () => {
       window.removeEventListener('offline', goOffline);
       window.removeEventListener('online', goOnline);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
     };
   }, []);
 
@@ -127,58 +182,81 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
   };
 
   const initial = (user.displayName || user.email || 'D').trim().charAt(0).toUpperCase();
+  const isCompanionPage = pathname === '/companion' || pathname.startsWith('/companion/');
 
   return (
     <CompanionProvider>
-      <div className="pooja-paper-bg min-h-screen flex flex-col">
+      <div
+        className={`pooja-paper-bg flex flex-col text-text-primary ${
+          isCompanionPage ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+        }`}
+      >
         {isOffline && (
           <div
             role="status"
-            className="bg-amber-900/90 text-amber-50 text-xs px-4 py-1.5 flex items-center justify-center gap-2"
+            className="bg-accent-maroon text-parchment text-xs px-4 py-1.5 flex items-center justify-center gap-2"
           >
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
             {dict.common.offlineBanner}
           </div>
         )}
 
-        {/* Desktop & Mobile Top Header */}
-        <header className="sticky top-0 z-40 border-b border-border-subtle bg-bg-page/95 backdrop-blur-sm">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-            <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
-              <span className="w-9 h-9 rounded-full border border-accent-gold/50 bg-bg-surface flex items-center justify-center text-accent-primary shadow-sm shrink-0">
-                <Flame className="w-4 h-4" />
-              </span>
-              <div className="leading-tight min-w-0">
-                <span className="block font-display text-lg sm:text-xl font-semibold tracking-wide text-text-primary truncate">
-                  {dict.common.brand}
+        {/* Sticky Editorial Masthead — Zero SaaS Left Sidebar */}
+        <header className="sticky top-0 z-40 shrink-0 border-b border-border-subtle/85 bg-bg-page/92 backdrop-blur-md">
+          <div className="w-full max-w-[1440px] mx-auto h-[68px] sm:h-[72px] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+            {/* Left: Menu trigger (below lg) + Pure Typographic BrandMark */}
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label={dict.nav.openMenu}
+                className="lg:hidden p-2 -ml-1 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-surface transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <Link href="/" className="min-w-0 focus-visible:outline-offset-4">
+                <span className="2xl:hidden">
+                  <BrandMark label={dict.common.brand} tagline="" />
                 </span>
-                <span className="hidden sm:block text-[10px] uppercase tracking-[0.18em] text-text-muted truncate">
-                  {dict.common.tagline}
+                <span className="hidden 2xl:inline-flex">
+                  <BrandMark label={dict.common.brand} tagline={dict.common.tagline} />
                 </span>
-              </div>
-            </Link>
+              </Link>
+            </div>
 
-            <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-0.5 min-w-0">
-              {navItems.map((item) => {
-                const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            {/* Center: Calm Editorial Horizontal Navigation (Laptop lg+ / 1024px+) */}
+            <nav
+              aria-label="Primary navigation"
+              className="hidden lg:flex items-center gap-4 xl:gap-6 2xl:gap-7 h-full"
+            >
+              {primaryNav.map((item) => {
+                const active = item.match(pathname);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`px-2.5 py-1.5 rounded-full text-sm transition-colors whitespace-nowrap ${
+                    className={`relative h-full inline-flex items-center text-[13px] tracking-[0.02em] whitespace-nowrap transition-colors ${
                       active
-                        ? 'bg-accent-primary text-parchment font-medium'
-                        : 'text-text-secondary hover:bg-bg-surface hover:text-text-primary'
+                        ? 'text-text-primary font-semibold'
+                        : 'text-text-secondary hover:text-text-primary font-normal'
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 inset-x-0 h-[2px] bg-accent-primary"
+                      />
+                    )}
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              <div className="hidden sm:block">
+            {/* Right: Minimal Utility Cluster + Profile Popover */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <GlobalSearch />
+              <div className="hidden md:block">
                 <LanguageSelector variant="compact" ariaLabel={dict.common.languageLabel} />
               </div>
               <button
@@ -186,10 +264,10 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                 onClick={toggleSeniorMode}
                 aria-label={dict.nav.seniorMode}
                 title={dict.nav.seniorMode}
-                className={`px-2 py-1.5 rounded-full border text-xs font-semibold transition-colors min-h-[36px] min-w-[36px] ${
+                className={`px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-colors min-h-[36px] min-w-[36px] ${
                   seniorMode
                     ? 'bg-accent-primary text-parchment border-accent-primary'
-                    : 'border-border-subtle text-text-secondary hover:bg-bg-surface'
+                    : 'border-border-subtle/90 bg-transparent text-text-secondary hover:border-accent-gold hover:text-text-primary'
                 }`}
               >
                 A+
@@ -197,177 +275,215 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={`Switch to ${theme === 'day' ? 'evening' : 'day'} mode`}
-                className="p-2 rounded-full border border-border-subtle text-text-secondary hover:bg-bg-surface transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+                aria-label={theme === 'day' ? dict.nav.eveningMode : dict.nav.dayMode}
+                title={theme === 'day' ? dict.nav.eveningMode : dict.nav.dayMode}
+                className="p-2 rounded-full border border-border-subtle/90 bg-transparent text-text-secondary hover:border-accent-gold hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
               >
                 {theme === 'day' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-accent-gold" />}
               </button>
-              <Link
-                href="/settings"
-                aria-label="Profile and Settings"
-                title={user.displayName}
-                className={`flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition-colors min-h-[36px] ${
-                  pathname.startsWith('/settings')
-                    ? 'bg-accent-primary text-parchment border-accent-primary'
-                    : 'border-border-subtle bg-bg-surface/70 text-text-secondary hover:bg-bg-surface'
-                }`}
-              >
-                <span className="w-6 h-6 rounded-full bg-accent-gold/25 border border-accent-gold/40 flex items-center justify-center text-[11px] font-semibold text-text-primary">
-                  {initial}
-                </span>
-                <span className="hidden sm:inline text-xs font-medium max-w-[96px] truncate">
-                  {user.displayName}
-                </span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                disabled={signingOut}
-                aria-label="Sign out"
-                title="Sign out"
-                className="hidden sm:flex p-2 rounded-full border border-border-subtle text-text-secondary hover:bg-bg-surface transition-colors min-h-[36px] min-w-[36px] items-center justify-center"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open navigation menu"
-                className="xl:hidden p-2 rounded-full border border-border-subtle text-text-secondary hover:bg-bg-surface min-h-[36px] min-w-[36px] flex items-center justify-center"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
+
+              {/* Profile Dropdown */}
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open account menu"
+                  className="inline-flex items-center gap-1.5 pl-1 pr-1.5 sm:pr-2.5 h-9 rounded-full border border-border-subtle/90 bg-bg-elevated/80 hover:border-accent-gold transition-colors"
+                >
+                  <span className="w-7 h-7 rounded-full bg-bg-surface border border-border-strong/60 flex items-center justify-center text-xs font-display font-semibold text-text-primary">
+                    {initial}
+                  </span>
+                  <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-text-muted" />
+                </button>
+
+                {profileOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-64 rounded-xl border border-border-subtle bg-bg-elevated shadow-panel p-2 z-50 sanctuary-enter"
+                  >
+                    <div className="px-3 py-2.5 border-b border-border-subtle/80">
+                      <p className="text-sm font-medium text-text-primary truncate">{user.displayName}</p>
+                      <p className="text-[11px] text-text-muted truncate">{user.email}</p>
+                    </div>
+                    <div className="py-1 space-y-0.5 text-sm">
+                      <Link
+                        href="/companion"
+                        role="menuitem"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
+                      >
+                        <Compass className="w-4 h-4 text-accent-gold" />
+                        {dict.nav.companion}
+                      </Link>
+                      <Link
+                        href="/settings"
+                        role="menuitem"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
+                      >
+                        <Settings className="w-4 h-4 text-accent-sandalwood" />
+                        {dict.nav.settings}
+                      </Link>
+                    </div>
+                    <div className="pt-1 border-t border-border-subtle/80">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-accent-primary hover:bg-bg-surface text-left"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        {dict.common.signOut}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </header>
 
-        {/* Mobile/Tablet slide-over drawer */}
+        {/* Full-Width Editorial Content Canvas (or Full-Viewport Flex Lock on /companion) */}
+        <main
+          className={
+            isCompanionPage
+              ? 'flex-1 min-h-0 w-full overflow-hidden pb-[74px] lg:pb-0'
+              : 'flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 pb-28 lg:pb-16 sanctuary-enter'
+          }
+        >
+          {children}
+        </main>
+
+        {/* Quiet Editorial Colophon Footer */}
+        {!isCompanionPage && (
+        <footer className="hidden lg:block border-t border-border-subtle/80 bg-bg-surface/35 py-9">
+          <div className="max-w-[1380px] mx-auto px-12 flex flex-wrap items-center justify-between gap-6 text-xs text-text-muted">
+            <div className="flex items-center gap-4">
+              <span className="font-display text-lg text-text-primary">{dict.common.brand}</span>
+              <span aria-hidden="true" className="h-3.5 w-px bg-border-strong/70" />
+              <span>{dict.common.footerNote}</span>
+            </div>
+            <div className="flex items-center gap-6">
+              <Link href="/library" className="hover:text-text-primary transition-colors">{dict.nav.library}</Link>
+              <Link href="/panchang" className="hover:text-text-primary transition-colors">{dict.nav.panchang}</Link>
+              <Link href="/puja" className="hover:text-text-primary transition-colors">{dict.nav.puja}</Link>
+              <Link href="/cards" className="hover:text-text-primary transition-colors">{dict.nav.cards}</Link>
+              <Link href="/privacy" className="hover:text-text-primary transition-colors">{dict.nav.privacy}</Link>
+              <Link href="/terms" className="hover:text-text-primary transition-colors">{dict.nav.terms}</Link>
+            </div>
+          </div>
+        </footer>
+        )}
+
+        {/* Editorial Sanctuary Index Drawer (Mobile / Tablet) */}
         {drawerOpen && (
-          <div className="fixed inset-0 z-50 xl:hidden flex">
-            <div className="fixed inset-0 bg-stone/50" onClick={() => setDrawerOpen(false)} />
-            <aside className="relative w-72 max-w-[82vw] bg-bg-elevated border-r border-border-subtle p-5 flex flex-col gap-4 z-10 overflow-y-auto">
-              <div className="flex items-center justify-between">
-                <span className="font-display text-xl font-semibold">NityaDham</span>
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-[#120e0b]/60 backdrop-blur-[2px]"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <aside
+              aria-label="Sanctuary navigation index"
+              className="relative w-80 max-w-[86vw] bg-bg-page border-r border-border-subtle px-6 py-6 flex flex-col gap-6 z-10 overflow-y-auto shadow-panel"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
+                <BrandMark label={dict.common.brand} tagline="" />
                 <button
                   type="button"
-                  aria-label="Close menu"
+                  aria-label={dict.nav.closeMenu}
                   onClick={() => setDrawerOpen(false)}
-                  className="p-1.5 rounded-full hover:bg-bg-surface"
+                  className="p-2 rounded-lg hover:bg-bg-surface text-text-secondary"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="rounded-xl border border-border-subtle bg-bg-surface/70 px-3 py-2.5 text-xs">
-                <p className="font-medium text-text-primary truncate">{user.displayName}</p>
-                <p className="text-text-muted truncate">{user.email}</p>
-              </div>
-              <div className="sm:hidden">
+
+              <div className="md:hidden">
                 <LanguageSelector variant="compact" className="w-full justify-between" ariaLabel={dict.common.languageLabel} />
               </div>
-              <div className="flex flex-col gap-1 flex-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setDrawerOpen(false)}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${
-                        active ? 'bg-accent-primary text-parchment font-medium' : 'text-text-secondary hover:bg-bg-surface'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-                <Link
-                  href="/cards"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-bg-surface"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {dict.nav.cards}
-                </Link>
-                <Link
-                  href="/settings"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-bg-surface"
-                >
-                  <Settings className="w-4 h-4" />
-                  {dict.nav.settings}
-                </Link>
-                <div className="pt-2 mt-2 border-t border-border-subtle flex flex-col gap-1">
-                  <Link
-                    href="/privacy"
-                    onClick={() => setDrawerOpen(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs text-text-muted hover:bg-bg-surface"
-                  >
+
+              <div className="flex flex-col gap-6 flex-1">
+                {drawerGroups.map((group) => (
+                  <div key={group.label} className="space-y-1.5">
+                    <p className="editorial-eyebrow px-2 pb-1">{group.label}</p>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active =
+                        item.href === '/'
+                          ? pathname === '/'
+                          : pathname.startsWith(item.href) ||
+                            (item.href === '/library' && pathname.startsWith('/reader'));
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setDrawerOpen(false)}
+                          className={`flex items-center gap-3 px-2.5 py-2.5 border-l-2 text-sm min-h-[44px] transition-colors ${
+                            active
+                              ? 'border-accent-primary text-text-primary font-semibold bg-bg-surface/65'
+                              : 'border-transparent text-text-secondary hover:text-text-primary hover:bg-bg-surface/40'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0 text-accent-sandalwood" />
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-border-subtle space-y-3">
+                <div className="text-xs">
+                  <p className="font-medium text-text-primary truncate">{user.displayName}</p>
+                  <p className="text-text-muted truncate">{user.email}</p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-text-muted">
+                  <Link href="/privacy" onClick={() => setDrawerOpen(false)} className="hover:text-text-primary">
                     {dict.nav.privacy}
                   </Link>
-                  <Link
-                    href="/terms"
-                    onClick={() => setDrawerOpen(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs text-text-muted hover:bg-bg-surface"
-                  >
+                  <Link href="/terms" onClick={() => setDrawerOpen(false)} className="hover:text-text-primary">
                     {dict.nav.terms}
                   </Link>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="mt-2 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-accent-primary hover:bg-bg-surface text-left"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    {dict.common.signOut}
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="w-full flex items-center gap-2.5 py-2 text-sm text-accent-primary font-medium text-left"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {dict.common.signOut}
+                </button>
               </div>
             </aside>
           </div>
         )}
 
-        {/* Main Content */}
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 lg:pb-12">
-          {children}
-        </main>
-
-        {/* Serene Footer */}
-        <footer className="hidden lg:block border-t border-border-subtle bg-bg-surface/60 py-8">
-          <div className="max-w-7xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-text-muted">
-            <div>
-              <span className="font-display text-base text-text-primary mr-2">{dict.common.brand}</span>
-              {dict.common.footerNote}
-            </div>
-            <div className="flex items-center gap-5">
-              <Link href="/library" className="hover:text-text-primary">{dict.nav.library}</Link>
-              <Link href="/panchang" className="hover:text-text-primary">{dict.nav.panchang}</Link>
-              <Link href="/puja" className="hover:text-text-primary">{dict.nav.puja}</Link>
-              <Link href="/cards" className="hover:text-text-primary">{dict.nav.cards}</Link>
-              <Link href="/privacy" className="hover:text-text-primary">{dict.nav.privacy}</Link>
-              <Link href="/terms" className="hover:text-text-primary">{dict.nav.terms}</Link>
-            </div>
-          </div>
-        </footer>
-
-        {/* Mobile Bottom Navigation */}
+        {/* Mobile Floating Frosted-Glass Pill Bottom Dock */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border-subtle bg-bg-elevated/95 backdrop-blur-sm grid grid-cols-5 h-16"
+          className="lg:hidden fixed bottom-3 inset-x-3 z-40 rounded-2xl border border-border-subtle/90 bg-bg-elevated/92 backdrop-blur-lg shadow-panel grid grid-cols-5 h-[62px] px-1"
         >
           {mobileBottom.map((item) => {
             const Icon = item.icon;
-            const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            const active =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname.startsWith(item.href) ||
+                  (item.href === '/library' && pathname.startsWith('/reader'));
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] ${
-                  active ? 'text-accent-primary font-medium' : 'text-text-muted'
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-[0.02em] min-h-[44px] rounded-xl transition-colors ${
+                  active ? 'text-accent-primary font-semibold' : 'text-text-muted hover:text-text-primary'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span>{item.label}</span>
+                <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.1 : 1.75} />
+                <span className="truncate max-w-[58px]">{item.label}</span>
               </Link>
             );
           })}
