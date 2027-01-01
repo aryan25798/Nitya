@@ -33,6 +33,7 @@ export async function GET(req: Request) {
   const q = searchParams.get('q')?.trim();
   const category = searchParams.get('category');
   const status = searchParams.get('status');
+  const review = searchParams.get('review');
   const page = Math.max(1, Number(searchParams.get('page') || 1));
   const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 20)));
   const offset = (page - 1) * pageSize;
@@ -52,6 +53,11 @@ export async function GET(req: Request) {
     params.push(status);
     conds.push(`s.publication_status = $${params.length}`);
   }
+  if (review === 'ai_assisted') {
+    conds.push(
+      `EXISTS (SELECT 1 FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.provenance = 'ai_assisted')`
+    );
+  }
 
   const where = conds.join(' AND ');
   const db = getDb();
@@ -67,7 +73,8 @@ export async function GET(req: Request) {
             (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'en') AS trans_en,
             (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hi') AS trans_hi,
             (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hinglish') AS trans_hinglish,
-            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'sa') AS trans_sa
+            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'sa') AS trans_sa,
+            (SELECT COUNT(*)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.provenance = 'ai_assisted') AS ai_assisted_count
      FROM scriptures s
      WHERE ${where}
      ORDER BY s.updated_at DESC

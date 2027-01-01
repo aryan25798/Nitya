@@ -17,7 +17,9 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
-    "load-test": "tsx scripts/load-test.ts"
+    "load-test": "tsx scripts/load-test.ts",
+    "eval:ai": "tsx scripts/eval-multilingual-ai.ts",
+    "translations:draft": "tsx scripts/draft-multilingual-translations.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

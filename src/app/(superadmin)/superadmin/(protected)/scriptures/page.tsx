@@ -17,8 +17,19 @@ interface ScriptureRow {
   trans_hi?: number;
   trans_hinglish?: number;
   trans_sa?: number;
+  ai_assisted_count?: number;
   version: number;
   updated_at: string;
+}
+
+interface ReviewItem {
+  translation_id: string;
+  verse_number: number;
+  section_title: string | null;
+  original_text: string;
+  language_code: string;
+  full_meaning: string;
+  provenance: string;
 }
 
 export default function AdminScripturesPage() {
@@ -26,6 +37,7 @@ export default function AdminScripturesPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const [reviewFilter, setReviewFilter] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectAllFiltered, setSelectAllFiltered] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,18 +47,52 @@ export default function AdminScripturesPage() {
   const [editorTitle, setEditorTitle] = useState('');
   const [verseForm, setVerseForm] = useState({ verseNumber: 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', meaningHinglish: '', meaningSa: '', provenance: 'editorial_reviewed' });
   const [previewModal, setPreviewModal] = useState<{ affectedCount: number; warnings: string[]; requiresDualApproval: boolean } | null>(null);
+  const [reviewScripture, setReviewScripture] = useState<{ id: string; title: string } | null>(null);
+  const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ pageSize: '50' });
     if (search.trim()) params.set('q', search.trim());
     if (category !== 'all') params.set('category', category);
+    if (reviewFilter) params.set('review', 'ai_assisted');
     const res = await fetch(`/api/admin/scriptures?${params.toString()}`);
     if (res.ok) {
       const data = await res.json();
       setItems(data.items ?? []);
       setTotal(data.total ?? 0);
     }
-  }, [search, category]);
+  }, [search, category, reviewFilter]);
+
+  const openReviewQueue = async (row: ScriptureRow) => {
+    setReviewScripture({ id: row.id, title: row.title });
+    const res = await fetch(`/api/admin/scriptures/${row.id}/translations?provenance=ai_assisted`);
+    if (res.ok) {
+      const data = await res.json();
+      setReviewItems(data.items ?? []);
+    } else {
+      setReviewItems([]);
+    }
+  };
+
+  const updateTranslationProvenance = async (
+    item: ReviewItem,
+    nextProvenance: 'editorial_reviewed' | 'traditional_verified'
+  ) => {
+    if (!reviewScripture) return;
+    const res = await fetch(`/api/admin/scriptures/${reviewScripture.id}/translations`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ translationId: item.translation_id, provenance: nextProvenance }),
+    });
+    if (res.ok) {
+      setReviewItems((prev) => prev.filter((x) => x.translation_id !== item.translation_id));
+      setMsg(`Promoted verse #${item.verse_number} (${item.language_code}) → ${nextProvenance}`);
+      load();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setMsg(data.error || 'Could not update translation provenance');
+    }
+  };
 
   useEffect(() => {
     load();
@@ -236,6 +282,17 @@ export default function AdminScripturesPage() {
           <option value="bhagavad_gita">Bhagavad Gita</option>
           <option value="upanishads">Upanishads</option>
         </select>
+        <button
+          type="button"
+          onClick={() => setReviewFilter((v) => !v)}
+          className={`px-3 py-2 rounded-lg border text-xs font-medium transition ${
+            reviewFilter
+              ? 'border-amber-500 bg-amber-500/20 text-amber-200'
+              : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-amber-500/50'
+          }`}
+        >
+          {reviewFilter ? 'Showing AI Review Queue' : 'AI Review Queue'}
+        </button>
       </div>
 
       {/* Bulk Selection Bar */}
@@ -337,6 +394,15 @@ export default function AdminScripturesPage() {
                   >
                     <Edit3 className="w-3 h-3" /> Verses
                   </button>
+                  {(row.ai_assisted_count ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openReviewQueue(row)}
+                      className="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 text-[11px]"
+                    >
+                      Review ({row.ai_assisted_count})
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => togglePublish(row)}
@@ -398,6 +464,62 @@ export default function AdminScripturesPage() {
               <button type="button" onClick={() => runBulk('bulk_delete')} className="px-4 py-2 rounded bg-red-600 text-white text-xs font-semibold">
                 {previewModal.requiresDualApproval ? 'Submit for Dual Approval' : 'Confirm Delete'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI-Assisted Translation Review Queue Modal */}
+      {reviewScripture && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-3xl max-h-[85vh] rounded-2xl border border-amber-500/30 bg-slate-900 p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="text-sm font-semibold text-white">
+                  AI-Assisted Translation Review — {reviewScripture.title}
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  {reviewItems.length} draft(s) awaiting human review. Only approved entries are promoted.
+                </p>
+              </div>
+              <button type="button" onClick={() => setReviewScripture(null)} className="text-slate-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+              {reviewItems.length === 0 ? (
+                <p className="text-xs text-emerald-300 py-6 text-center">
+                  All drafts for this scripture have been reviewed.
+                </p>
+              ) : (
+                reviewItems.map((it) => (
+                  <div key={it.translation_id} className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-amber-300">
+                        Verse #{it.verse_number} {it.section_title ? `• ${it.section_title}` : ''} — {it.language_code.toUpperCase()}
+                      </span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateTranslationProvenance(it, 'editorial_reviewed')}
+                          className="px-2.5 py-1 rounded bg-sky-600/25 border border-sky-500/40 text-sky-200 hover:bg-sky-600/40"
+                        >
+                          Approve (Editorial)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateTranslationProvenance(it, 'traditional_verified')}
+                          className="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-600/40"
+                        >
+                          Verify (Scholar)
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-slate-400 whitespace-pre-line">{it.original_text}</p>
+                    <p className="text-slate-100 leading-relaxed border-t border-slate-800 pt-2">{it.full_meaning}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

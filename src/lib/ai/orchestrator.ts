@@ -94,7 +94,7 @@ function buildLanguageSystemDirective(language: AppLanguage): string {
     case 'sa':
       return `\n\nACTIVE RESPONSE LANGUAGE: SANSKRIT (sa — देवनागरी)
 - Respond in grammatically accurate, classical-yet-clear Sanskrit written in Devanagari script.
-- Treat Sanskrit genuinely as Sanskrit (NOT Hindi in Devanagari).
+- Treat Sanskrit genuinely as Sanskrit (NOT Hindi in Devanagari). STRICTLY AVOID Hindi verbs and postpositions such as है, हैं, था, थी, थे, रहा, रही, रहे, सकते, सकता, करें, होगा, होगी, किया, गया, गई. Use proper Sanskrit forms such as अस्ति, सन्ति, भवति, भवन्ति, करोति, कुर्वन्तु, वर्तते, लभते, इति।
 - Preserve original mantras and verified verses verbatim.
 - If a verified Sanskrit translation/commentary is unavailable in the database, state that honestly in Sanskrit and clearly label any brief AI-assisted Sanskrit explanation — never fabricate authoritative verses or claim unverified text as traditional commentary.
 - If the user explicitly requests a different language for this single turn only, honor it for that reply.`;

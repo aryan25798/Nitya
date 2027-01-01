@@ -8,19 +8,22 @@ NityaDham enforces strict separation between:
 - **Transliteration** (`transliterations`, e.g., `IAST`).
 - **Sourced translations** (`translations`, keyed by `(verse_id, language_code)` with explicit `provenance`: `traditional_verified`, `editorial_reviewed`, or `ai_assisted`).
 
-## 2. Honest Missing-Translation Handling
+## 2. Live Supabase Translation Coverage (All 57 Verses)
 
-In `src/app/(user)/reader/[slug]/page.tsx`:
-- Removed the previous silent fallback `v.translations?.[lang] || v.translations?.en`.
-- Users can now choose any of the 4 modes (`en`, `hi`, `hinglish`, `sa`) directly in the Reader toolbar.
-- When a verified translation does not exist for the selected language on a verse, the Reader displays a clear localized banner explaining that the verified translation is not yet available, offers one-click buttons to switch to **available verified languages**, and offers a clearly labeled **AI-Assisted Explanation** button that opens the Global Companion.
+Drafted via `npm run translations:draft` (`scripts/draft-multilingual-translations.ts`) using OpenAI strictly grounded in each verse's verified `original_text`, `hi`, and `en` meanings — with `ON CONFLICT DO NOTHING` so zero existing verified rows were touched:
 
-## 3. Superadmin Editorial Coverage
+| Language | Count | Provenance |
+| --- | ---: | --- |
+| `en` | **57 / 57** | `traditional_verified` |
+| `hi` | **57 / 57** | `traditional_verified` |
+| `hinglish` | **57 / 57** | `ai_assisted` (clearly badged in Reader, awaiting editorial review) |
+| `sa` | **57 / 57** | `ai_assisted` (clearly badged in Reader, awaiting Sanskrit scholar review) |
 
-- `GET /api/admin/scriptures` now reports per-scripture translation counts: `trans_en`, `trans_hi`, `trans_hinglish`, and `trans_sa`.
-- `/superadmin/scriptures` renders visual coverage badges (`EN`, `HI`, `HGL`, `SA`) distinguishing complete (green), partial (amber), and missing (muted) languages.
-- `POST /api/admin/scriptures/[id]/verses` and the Verse Editorial Drawer allow authorized editors to upsert `meaningEn`, `meaningHi`, `meaningHinglish`, `meaningSa`, and `provenance`. AI-assisted entries never automatically promote `scriptures.verification_status` to `'verified'`.
+- **Human Review CSV Export**: `docs/translation-review/sa-hinglish-review-queue.csv` (UTF-8 BOM, formula-injection neutralized, includes original text, verified `hi`/`en`, draft `hinglish`/`sa`, and review status column).
 
-## 4. Linguistic Review Requirement
+## 3. Superadmin AI-Assisted Review Queue
 
-Before marking `sa` (Sanskrit) or `hinglish` verse translations as `traditional_verified`, qualified human reviewers should validate grammar, sandhi, cultural precision, and script accuracy. Unreviewed verses remain honestly labeled as missing or `ai_assisted`.
+- `GET /api/admin/scriptures` reports `trans_en`, `trans_hi`, `trans_hinglish`, `trans_sa`, and `ai_assisted_count` per scripture, and supports `?review=ai_assisted`.
+- `GET`/`PATCH /api/admin/scriptures/[id]/translations` lets authorized editors inspect draft translations side-by-side with the verified original text and promote individual rows to `editorial_reviewed` or `traditional_verified` (fully audited via `translation.review_updated`).
+- `/superadmin/scriptures` displays an **AI Review Queue** filter toggle, per-row `Review (N)` button, and side-by-side approval modal.
+- AI-assisted entries **never** automatically promote `scriptures.verification_status` to `'verified'`.
