@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async rewrites() {
+    return [{ source: '/favicon.ico', destination: '/icons/diya.svg' }];
+  },
 };
 
 export default nextConfig;

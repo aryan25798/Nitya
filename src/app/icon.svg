@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="NityaDham Diya">
+  <rect width="128" height="128" rx="28" fill="#FAF6F0"/>
+  <path d="M64 20c10 18 20 28 20 40a20 20 0 0 1-40 0c0-12 10-22 20-40z" fill="#E86A17"/>
+  <path d="M64 38c5 10 10 15 10 22a10 10 0 0 1-20 0c0-7 5-12 10-22z" fill="#D99B26"/>
+  <path d="M24 76h80c-4 18-18 30-40 30S28 94 24 76z" fill="#C83E2B"/>
+  <path d="M32 76h64" stroke="#B99A62" stroke-width="4" stroke-linecap="round"/>
+</svg>

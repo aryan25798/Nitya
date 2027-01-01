@@ -4,8 +4,10 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 function VerifyEmailInner() {
+  const { dict } = useLanguage();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>(token ? 'loading' : 'error');
@@ -62,10 +64,10 @@ function VerifyEmailInner() {
       <div className="space-y-2">
         <h1 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
           {status === 'loading'
-            ? 'Verifying email'
+            ? dict.auth.verifyingEmail
             : status === 'success'
-              ? 'Email verified'
-              : 'Verification failed'}
+              ? dict.auth.emailVerified
+              : dict.auth.verificationFailed}
         </h1>
         <p className="text-sm text-text-secondary leading-relaxed">{message}</p>
       </div>
@@ -74,7 +76,7 @@ function VerifyEmailInner() {
         href="/login"
         className="w-full h-11 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment font-medium text-sm flex items-center justify-center transition-colors"
       >
-        {status === 'success' ? 'Continue to Sign in' : 'Back to Sign in'}
+        {status === 'success' ? dict.auth.continueToSignIn : dict.auth.backToSignIn}
       </Link>
     </div>
   );

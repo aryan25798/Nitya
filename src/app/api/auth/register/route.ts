@@ -97,6 +97,13 @@ export async function POST(req: Request) {
     ipAddress: ip,
   });
 
+  const deliveryWarning =
+    emailRes.configured && !emailRes.sent
+      ? emailRes.sandboxRestricted
+        ? 'Verification email could not be delivered because Resend is using its testing sender (onboarding@resend.dev), which only delivers to the Resend account owner email. Verify a domain in Resend or sign in with Google.'
+        : emailRes.error || 'Verification email could not be delivered right now.'
+      : undefined;
+
   // NEVER create a session or set a cookie before email verification!
   return NextResponse.json(
     {
@@ -104,9 +111,13 @@ export async function POST(req: Request) {
       verificationRequired: true,
       emailSent: emailRes.sent,
       emailConfigured: emailRes.configured,
-      message: emailRes.configured
-        ? 'Account created. Please check your inbox and verify your email address before signing in.'
-        : 'Account created in pending-verification state. Email delivery (RESEND_API_KEY) is not configured on this server yet, so verification emails cannot be sent until configured.',
+      sandboxRestricted: Boolean(emailRes.sandboxRestricted),
+      deliveryWarning,
+      message: !emailRes.configured
+        ? 'Account created in pending-verification state. Email delivery (RESEND_API_KEY) is not configured on this server yet, so verification emails cannot be sent until configured.'
+        : emailRes.sent
+          ? 'Account created. Please check your inbox and verify your email address before signing in.'
+          : deliveryWarning || 'Account created, but we could not send the verification email right now.',
     },
     { status: 201 }
   );

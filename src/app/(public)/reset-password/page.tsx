@@ -4,8 +4,10 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 function ResetPasswordInner() {
+  const { dict } = useLanguage();
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
 
@@ -82,14 +84,12 @@ function ResetPasswordInner() {
   return (
     <div className="max-w-md mx-auto w-full rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-8 shadow-sm space-y-6">
       <div className="space-y-1.5">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Account Recovery</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.auth.recoveryEyebrow}</p>
         <h1 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
-          {token ? 'Choose a new password' : 'Reset your password'}
+          {token ? dict.auth.chooseNewPasswordTitle : dict.auth.resetPasswordTitle}
         </h1>
         <p className="text-sm text-text-secondary">
-          {token
-            ? 'For your security, resetting your password signs out all existing sessions.'
-            : 'Enter your registered email address and we will send you a single-use reset link.'}
+          {token ? dict.auth.resetTokenDesc : dict.auth.resetRequestDesc}
         </p>
       </div>
 
@@ -114,7 +114,7 @@ function ResetPasswordInner() {
         <form onSubmit={handleRequestReset} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="reset-email" className="block text-xs font-medium text-text-secondary">
-              Email address
+              {dict.auth.emailLabel}
             </label>
             <input
               id="reset-email"
@@ -133,7 +133,7 @@ function ResetPasswordInner() {
             className="w-full h-11 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? 'Sending link…' : 'Send reset link'}
+            {loading ? dict.auth.sending : dict.auth.sendResetLink}
           </button>
         </form>
       )}
@@ -195,7 +195,7 @@ function ResetPasswordInner() {
 
       <p className="text-center text-xs text-text-secondary">
         <Link href="/login" className="font-medium text-accent-primary hover:underline underline-offset-2">
-          Back to Sign in
+          {dict.auth.backToSignIn}
         </Link>
       </p>
     </div>

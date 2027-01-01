@@ -7,6 +7,7 @@
 export interface EmailSendResult {
   sent: boolean;
   configured: boolean;
+  sandboxRestricted?: boolean;
   error?: string;
 }
 
@@ -43,7 +44,28 @@ async function sendEmail(to: string, subject: string, html: string): Promise<Ema
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      return { sent: false, configured: true, error: `Email API ${res.status}: ${txt.slice(0, 120)}` };
+      const recipientDomain = to.includes('@') ? to.split('@')[1] : 'unknown';
+      const sandboxRestricted =
+        res.status === 403 && /only send testing emails to your own email|verify a domain/i.test(txt);
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'email_send_failed',
+          status: res.status,
+          recipientDomain,
+          sandboxRestricted,
+          detail: txt.slice(0, 200),
+          timestamp: new Date().toISOString(),
+        })
+      );
+      return {
+        sent: false,
+        configured: true,
+        sandboxRestricted,
+        error: sandboxRestricted
+          ? 'Resend sandbox sender (onboarding@resend.dev) can only deliver to the Resend account owner email until a custom domain is verified.'
+          : `Email API ${res.status}: ${txt.slice(0, 120)}`,
+      };
     }
     return { sent: true, configured: true };
   } catch (err) {

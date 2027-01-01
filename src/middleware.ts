@@ -13,6 +13,8 @@ const PUBLIC_PATHS = new Set([
   '/terms',
   '/manifest.webmanifest',
   '/sw.js',
+  '/favicon.ico',
+  '/icon.svg',
 ]);
 
 const CONTENT_SECURITY_POLICY = [
@@ -110,5 +112,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icons/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|icons/).*)'],
 };

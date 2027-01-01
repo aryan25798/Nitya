@@ -28,6 +28,9 @@ export async function POST(req: Request) {
   );
   const user = res.rows[0];
   let emailConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
+  let emailSent: boolean | undefined;
+  let sandboxRestricted = false;
+  let deliveryWarning: string | undefined;
 
   if (user && user.status === 'active') {
     const token = generateToken(32);
@@ -38,13 +41,25 @@ export async function POST(req: Request) {
     );
     const sent = await sendPasswordResetEmail(email, token, new URL(req.url).origin);
     emailConfigured = sent.configured;
+    emailSent = sent.sent;
+    sandboxRestricted = Boolean(sent.sandboxRestricted);
+    if (sent.configured && !sent.sent) {
+      deliveryWarning = sent.sandboxRestricted
+        ? 'Resend testing sender (onboarding@resend.dev) can only email the Resend account owner until a custom domain is verified.'
+        : sent.error || 'Could not deliver password reset email.';
+    }
   }
 
   return NextResponse.json({
     ok: true,
     emailConfigured,
-    message: emailConfigured
-      ? 'If an account exists for this email, a password reset link has been sent.'
-      : 'Email delivery (RESEND_API_KEY) is not configured on this server yet.',
+    emailSent,
+    sandboxRestricted,
+    deliveryWarning,
+    message: !emailConfigured
+      ? 'Email delivery (RESEND_API_KEY) is not configured on this server yet.'
+      : deliveryWarning
+        ? deliveryWarning
+        : 'If an account exists for this email, a password reset link has been sent.',
   });
 }

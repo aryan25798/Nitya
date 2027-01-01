@@ -19,6 +19,7 @@ export default function RegisterPage() {
     message: string;
     emailSent?: boolean;
     emailConfigured?: boolean;
+    deliveryWarning?: string;
   } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,11 +27,11 @@ export default function RegisterPage() {
     setError(null);
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      setError(dict.auth.passwordMinError);
       return;
     }
     if (!consent) {
-      setError('Please accept the Privacy Notice and Terms of Service to create an account.');
+      setError(dict.auth.consentRequiredError);
       return;
     }
 
@@ -57,6 +58,7 @@ export default function RegisterPage() {
           'Account created. Please check your email inbox and click the verification link before signing in.',
         emailSent: data.emailSent,
         emailConfigured: data.emailConfigured,
+        deliveryWarning: data.deliveryWarning,
       });
     } catch {
       setError('Unable to reach the server. Please try again.');
@@ -73,18 +75,18 @@ export default function RegisterPage() {
         </div>
         <div className="space-y-2">
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
-            Verify your email
+            {dict.auth.verifyTitle}
           </h1>
           <p className="text-sm text-text-secondary leading-relaxed">{success.message}</p>
         </div>
 
-        {success.emailConfigured === false && (
+        {(success.emailConfigured === false || (success.emailConfigured && success.emailSent === false)) && (
           <div className="rounded-xl border border-amber-700/30 bg-amber-500/10 p-3.5 text-xs text-text-secondary text-left flex gap-2">
             <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <span>
-              Outgoing email delivery is not configured yet on this server. Your account remains inactive until verified.
-              Once email delivery is enabled, use <strong>Resend verification email</strong> on the sign-in screen, or
-              continue with Google Sign-In.
+              {success.deliveryWarning
+                ? success.deliveryWarning
+                : 'Outgoing email delivery is not configured yet on this server. Your account remains inactive until verified.'}
             </span>
           </div>
         )}
@@ -92,7 +94,7 @@ export default function RegisterPage() {
         {success.emailSent && (
           <div className="rounded-xl border border-emerald-700/25 bg-emerald-700/10 p-3 text-xs text-emerald-900 flex items-center justify-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            Verification link sent to {email.trim()}
+            {email.trim()}
           </div>
         )}
 
@@ -101,7 +103,7 @@ export default function RegisterPage() {
             href="/login"
             className="w-full h-11 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment font-medium text-sm flex items-center justify-center transition-colors"
           >
-            Return to Sign in
+            {dict.auth.returnToSignIn}
           </Link>
         </div>
       </div>
@@ -150,15 +152,15 @@ export default function RegisterPage() {
           <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
           <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
         </svg>
-        Continue with Google
+        {dict.auth.continueWithGoogle}
       </a>
 
-      <div className="ornamental-divider text-xs uppercase tracking-[0.18em]">or email</div>
+      <div className="ornamental-divider text-xs uppercase tracking-[0.18em]">{dict.auth.orEmail}</div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="reg-name" className="block text-xs font-medium text-text-secondary">
-            Full name
+            {dict.auth.fullNameLabel}
           </label>
           <input
             id="reg-name"
@@ -167,14 +169,14 @@ export default function RegisterPage() {
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="Your name"
+            placeholder={dict.auth.fullNamePlaceholder}
             className="w-full h-11 px-3.5 rounded-xl border border-border-subtle bg-bg-page text-sm text-text-primary placeholder:text-text-muted/70"
           />
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="reg-email" className="block text-xs font-medium text-text-secondary">
-            Email address
+            {dict.auth.emailLabel}
           </label>
           <input
             id="reg-email"
@@ -190,7 +192,7 @@ export default function RegisterPage() {
 
         <div className="space-y-1.5">
           <label htmlFor="reg-password" className="block text-xs font-medium text-text-secondary">
-            Password (minimum 8 characters)
+            {dict.auth.newPasswordLabel}
           </label>
           <div className="relative">
             <input
@@ -201,13 +203,13 @@ export default function RegisterPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Create a strong password"
+              placeholder={dict.auth.newPasswordPlaceholder}
               className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-border-subtle bg-bg-page text-sm text-text-primary placeholder:text-text-muted/70"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? dict.auth.hidePassword : dict.auth.showPassword}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-text-muted hover:text-text-primary"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -223,13 +225,13 @@ export default function RegisterPage() {
             className="mt-0.5 rounded border-border-strong accent-accent-primary"
           />
           <span>
-            I agree to the{' '}
+            {dict.auth.consentPrefix}{' '}
             <Link href="/terms" className="text-accent-primary underline underline-offset-2">
-              Terms of Service
+              {dict.nav.terms}
             </Link>{' '}
-            and{' '}
+            {dict.auth.consentAnd}{' '}
             <Link href="/privacy" className="text-accent-primary underline underline-offset-2">
-              Privacy Notice
+              {dict.nav.privacy}
             </Link>
             .
           </span>
@@ -241,14 +243,14 @@ export default function RegisterPage() {
           className="w-full h-11 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment font-medium text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          {loading ? 'Creating account…' : 'Create verified account'}
+          {loading ? dict.auth.creatingAccount : dict.auth.createVerifiedBtn}
         </button>
       </form>
 
       <p className="text-center text-xs text-text-secondary">
-        Already have an account?{' '}
+        {dict.auth.alreadyHaveAccount}{' '}
         <Link href="/login" className="font-medium text-accent-primary hover:underline underline-offset-2">
-          Sign in
+          {dict.auth.signIn}
         </Link>
       </p>
     </div>

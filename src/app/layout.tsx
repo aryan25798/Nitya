@@ -66,6 +66,11 @@ export const metadata: Metadata = {
   description:
     'A serene, culturally authentic digital sanctuary for verified scriptures, daily Nitya routines, 108-bead Japamala, astronomical Panchang, guided Pujas, and an intelligent AI spiritual companion.',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/diya.svg',
+    shortcut: '/icons/diya.svg',
+    apple: '/icons/diya.svg',
+  },
 };
 
 export const viewport: Viewport = {
