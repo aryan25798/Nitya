@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Flame, Loader2, MailCheck } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 const OAUTH_ERRORS: Record<string, string> = {
   google_not_configured:
@@ -21,6 +22,7 @@ function sanitizeNext(raw: string | null): string {
 }
 
 function LoginForm() {
+  const { dict } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNext(searchParams.get('next'));
@@ -102,39 +104,38 @@ function LoginForm() {
       <section className="lg:col-span-6 space-y-6 order-2 lg:order-1">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent-gold/40 bg-bg-surface text-xs uppercase tracking-[0.18em] text-accent-sandalwood">
           <Flame className="w-3.5 h-3.5 text-accent-primary" />
-          Personal Digital Sanctuary
+          {dict.auth.heroBadge}
         </div>
         <div className="space-y-3">
           <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold leading-tight text-text-primary">
-            Return quietly to your daily prayers and sacred study.
+            {dict.auth.heroTitle}
           </h1>
           <p className="font-serif text-base sm:text-lg text-text-secondary leading-relaxed max-w-xl">
-            Read verified scriptures with traditional Devanagari typography, keep your Nitya routines and 108-bead
-            Japamala in harmony, and consult your grounded AI Spiritual Companion on every page.
+            {dict.auth.heroSubtitle}
           </p>
         </div>
 
         <blockquote className="border-l-2 border-accent-gold/70 pl-4 py-1 space-y-1.5 max-w-lg">
           <p className="devanagari-text text-lg sm:text-xl text-text-primary">
-            श्रद्धावान् लभते ज्ञानं तत्परः संयतेन्द्रियः।
+            {dict.auth.gitaQuote}
           </p>
           <p className="text-xs sm:text-sm text-text-muted italic">
-            One who is devoted, sincere, and self-disciplined attains true wisdom. — Bhagavad Gita 4.39
+            {dict.auth.gitaTranslation}
           </p>
         </blockquote>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 max-w-lg text-xs">
           <div className="rounded-xl border border-border-subtle bg-bg-elevated/80 p-3">
-            <span className="block font-display text-base font-semibold text-text-primary">Verified Texts</span>
-            <span className="text-text-muted">Authentic public-domain scriptures</span>
+            <span className="block font-display text-base font-semibold text-text-primary">{dict.auth.pillarVerifiedTitle}</span>
+            <span className="text-text-muted">{dict.auth.pillarVerifiedDesc}</span>
           </div>
           <div className="rounded-xl border border-border-subtle bg-bg-elevated/80 p-3">
-            <span className="block font-display text-base font-semibold text-text-primary">Private Space</span>
-            <span className="text-text-muted">Verified accounts only, zero ads</span>
+            <span className="block font-display text-base font-semibold text-text-primary">{dict.auth.pillarPrivateTitle}</span>
+            <span className="text-text-muted">{dict.auth.pillarPrivateDesc}</span>
           </div>
           <div className="rounded-xl border border-border-subtle bg-bg-elevated/80 p-3 col-span-2 sm:col-span-1">
-            <span className="block font-display text-base font-semibold text-text-primary">Every Device</span>
-            <span className="text-text-muted">Cloud-synced routines &amp; Japa</span>
+            <span className="block font-display text-base font-semibold text-text-primary">{dict.auth.pillarSyncTitle}</span>
+            <span className="text-text-muted">{dict.auth.pillarSyncDesc}</span>
           </div>
         </div>
       </section>
@@ -143,9 +144,9 @@ function LoginForm() {
       <section className="lg:col-span-6 w-full max-w-md mx-auto lg:ml-auto lg:mr-0 order-1 lg:order-2">
         <div className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-8 shadow-sm space-y-6">
           <div className="space-y-1.5">
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">Sign in</h2>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">{dict.auth.signIn}</h2>
             <p className="text-sm text-text-secondary">
-              Enter your verified account to access NityaDham.
+              {dict.auth.loginSubtitle}
             </p>
           </div>
 
@@ -208,15 +209,15 @@ function LoginForm() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
               />
             </svg>
-            Continue with Google
+            {dict.auth.continueWithGoogle}
           </a>
 
-          <div className="ornamental-divider text-xs uppercase tracking-[0.18em]">or email</div>
+          <div className="ornamental-divider text-xs uppercase tracking-[0.18em]">{dict.auth.orEmail}</div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="block text-xs font-medium text-text-secondary">
-                Email address
+                {dict.auth.emailLabel}
               </label>
               <input
                 id="login-email"
@@ -233,13 +234,13 @@ function LoginForm() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="login-password" className="block text-xs font-medium text-text-secondary">
-                  Password
+                  {dict.auth.passwordLabel}
                 </label>
                 <Link
                   href="/reset-password"
                   className="text-xs text-accent-primary hover:underline underline-offset-2"
                 >
-                  Forgot password?
+                  {dict.auth.forgotPassword}
                 </Link>
               </div>
               <div className="relative">
@@ -250,13 +251,13 @@ function LoginForm() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={dict.auth.passwordPlaceholder}
                   className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-border-subtle bg-bg-page text-sm text-text-primary placeholder:text-text-muted/70"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? dict.auth.hidePassword : dict.auth.showPassword}
                   className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-text-muted hover:text-text-primary"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -270,14 +271,14 @@ function LoginForm() {
               className="w-full h-11 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment font-medium text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {loading ? 'Signing in…' : 'Enter NityaDham'}
+              {loading ? dict.auth.signingIn : dict.auth.enterApp}
             </button>
           </form>
 
           <p className="text-center text-xs text-text-secondary pt-1">
-            New to NityaDham?{' '}
+            {dict.auth.newHere}{' '}
             <Link href="/register" className="font-medium text-accent-primary hover:underline underline-offset-2">
-              Create your verified account
+              {dict.auth.createVerifiedLink}
             </Link>
           </p>
         </div>

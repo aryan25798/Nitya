@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCompanion, type CompanionPageContext, type CompanionReference } from './CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 export function renderSafeCompanionMarkdown(text: string): React.ReactNode {
   const lines = text.split('\n');
@@ -144,6 +145,7 @@ export function ReferenceChip({ refItem, onNavigate }: { refItem: CompanionRefer
 }
 
 export default function GlobalCompanion() {
+  const { dict, t } = useLanguage();
   const pathname = usePathname();
   const {
     isOpen,
@@ -189,7 +191,26 @@ export default function GlobalCompanion() {
     : 'bottom-20 lg:bottom-6';
 
   const contextLabel = formatContextLabel(pageContext);
-  const suggestions = getContextSuggestions(pageContext);
+  const suggestions =
+    pageContext.page === 'reader' && pageContext.scriptureTitle
+      ? [
+          pageContext.verseNumber
+            ? t('companion.suggestExplainVerse', { title: pageContext.scriptureTitle, verse: pageContext.verseNumber })
+            : t('companion.suggestReflection', { title: pageContext.scriptureTitle }),
+          t('companion.suggestReflection', { title: pageContext.scriptureTitle }),
+        ]
+      : pageContext.page === 'japamala'
+        ? [dict.companion.suggestMantra, dict.companion.suggestJapaRoutine]
+        : pageContext.page === 'panchang'
+          ? [dict.companion.suggestTithiPractice, dict.companion.suggestFestivals]
+          : pageContext.page === 'puja' && pageContext.pujaTitle
+            ? [t('companion.suggestPujaPrep', { title: pageContext.pujaTitle }), dict.companion.suggestPujaMantras]
+            : [
+                dict.companion.suggestChalisa,
+                dict.companion.suggestPanchang,
+                dict.companion.suggestFestivals,
+                dict.companion.suggestPuja,
+              ];
 
   return (
     <>
@@ -202,13 +223,13 @@ export default function GlobalCompanion() {
           className={`fixed right-4 sm:right-6 z-40 ${bottomOffsetClass} inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-accent-primary hover:bg-accent-primary-hover text-parchment shadow-md border border-accent-gold/40 transition-all text-sm font-medium min-h-[44px]`}
         >
           <Sparkles className="w-4 h-4 text-accent-gold shrink-0" />
-          <span className="hidden sm:inline">Ask Companion</span>
+          <span className="hidden sm:inline">{dict.companion.floatingLabel}</span>
         </button>
       )}
 
       {/* Slide-over Global Companion Drawer */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="AI Spiritual Companion">
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={dict.companion.title}>
           <div className="fixed inset-0 bg-stone/40 backdrop-blur-[1px]" onClick={closeCompanion} />
           <aside className="relative z-10 w-full sm:w-[440px] max-w-[100vw] h-[100dvh] bg-bg-elevated border-l border-border-subtle shadow-2xl flex flex-col">
             {/* Drawer Header */}
@@ -217,11 +238,11 @@ export default function GlobalCompanion() {
                 <div className="flex items-center gap-2">
                   <Compass className="w-4 h-4 text-accent-primary shrink-0" />
                   <h2 className="font-display text-lg font-semibold text-text-primary truncate">
-                    Spiritual Companion
+                    {dict.companion.drawerTitle}
                   </h2>
                 </div>
                 <p className="text-[11px] text-text-muted truncate" title={contextLabel}>
-                  Context: {contextLabel}
+                  {dict.companion.contextPrefix}: {contextLabel}
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -297,10 +318,9 @@ export default function GlobalCompanion() {
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div className="space-y-1">
-                    <p className="font-display text-xl text-text-primary">Namaste</p>
+                    <p className="font-display text-xl text-text-primary">{dict.companion.greeting}</p>
                     <p className="text-xs text-text-secondary leading-relaxed max-w-xs mx-auto">
-                      Ask about verified verses, meanings, daily routines, Panchang timings, or guided pujas right from
-                      this page.
+                      {dict.companion.emptyPrompt}
                     </p>
                   </div>
                   <div className="flex flex-col gap-2 text-left">
@@ -341,7 +361,7 @@ export default function GlobalCompanion() {
                 ))
               )}
               {loading && (
-                <div className="text-xs text-text-muted italic px-1">Preparing your guidance…</div>
+                <div className="text-xs text-text-muted italic px-1">{dict.companion.preparing}</div>
               )}
             </div>
 
@@ -357,8 +377,8 @@ export default function GlobalCompanion() {
                 type="text"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="Ask a question…"
-                aria-label="Message AI Spiritual Companion"
+                placeholder={dict.companion.inputPlaceholder}
+                aria-label={dict.companion.title}
                 className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-border-subtle bg-bg-elevated text-sm text-text-primary"
               />
               {loading ? (

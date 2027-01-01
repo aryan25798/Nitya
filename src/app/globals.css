@@ -89,8 +89,31 @@ body {
 }
 
 .devanagari-text {
-  font-family: var(--font-noto-devanagari), var(--font-tiro-devanagari), serif;
+  font-family: var(--font-noto-devanagari), var(--font-tiro-devanagari), var(--font-noto-sans-devanagari), serif;
   line-height: 1.9;
+}
+
+/* Multilingual Indic script rendering & vertical matra breathing room */
+html[data-lang='hi'] body,
+html[data-lang='sa'] body {
+  font-family: var(--font-noto-sans-devanagari), var(--font-jakarta), system-ui, sans-serif;
+  line-height: 1.65;
+}
+
+html[data-lang='hi'] h1,
+html[data-lang='hi'] h2,
+html[data-lang='hi'] h3,
+html[data-lang='sa'] h1,
+html[data-lang='sa'] h2,
+html[data-lang='sa'] h3 {
+  line-height: 1.38;
+}
+
+html[data-lang='hi'] button,
+html[data-lang='hi'] a,
+html[data-lang='sa'] button,
+html[data-lang='sa'] a {
+  overflow-wrap: break-word;
 }
 
 .ornamental-divider {

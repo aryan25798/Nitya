@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, CircleDot, Flame, Sparkles } from 'lucide-react';
 import { idbGetAll } from '@/lib/offline/idb';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 const WEEKDAY_PRAYERS: Record<number, { deity: string; slug: string; title: string }> = {
   0: { deity: 'Surya Dev', slug: 'gayatri-mantra', title: 'Gayatri Mantra' },
@@ -24,7 +25,8 @@ function getPraharGreeting(hour: number): { sanskrit: string; label: string } {
 }
 
 export default function PraharHomeStrip() {
-  const [greeting, setGreeting] = useState({ sanskrit: 'शुभ प्रभात', label: 'Digital Pooja Ghar' });
+  const { dict } = useLanguage();
+  const [greeting, setGreeting] = useState({ sanskrit: 'शुभ प्रभात', label: dict.home.praharMorning });
   const [weekdayRec, setWeekdayRec] = useState(WEEKDAY_PRAYERS[2]!);
   const [lastRead, setLastRead] = useState<{ scriptureSlug: string; title: string } | null>(null);
   const [todayMalas, setTodayMalas] = useState(0);
@@ -33,7 +35,18 @@ export default function PraharHomeStrip() {
 
   useEffect(() => {
     const now = new Date();
-    setGreeting(getPraharGreeting(now.getHours()));
+    const h = now.getHours();
+    const g =
+      h >= 4 && h < 6
+        ? { sanskrit: 'ब्रह्म मुहूर्त', label: dict.home.praharDawn }
+        : h >= 6 && h < 12
+          ? { sanskrit: 'शुभ प्रभात', label: dict.home.praharMorning }
+          : h >= 12 && h < 17
+            ? { sanskrit: 'शुभ दोपहर', label: dict.home.praharMidday }
+            : h >= 17 && h < 21
+              ? { sanskrit: 'शुभ संध्या', label: dict.home.praharEvening }
+              : { sanskrit: 'शुभ रात्रि', label: dict.home.praharNight };
+    setGreeting(g);
     setWeekdayRec(WEEKDAY_PRAYERS[now.getDay()] ?? WEEKDAY_PRAYERS[2]!);
 
     try {
@@ -59,7 +72,7 @@ export default function PraharHomeStrip() {
         setRoutineCount(rts.length);
       })
       .catch(() => undefined);
-  }, []);
+  }, [dict.home.praharDawn, dict.home.praharMorning, dict.home.praharMidday, dict.home.praharEvening, dict.home.praharNight]);
 
   return (
     <div className="space-y-4">
@@ -69,7 +82,7 @@ export default function PraharHomeStrip() {
         </p>
         {savedCity && (
           <Link href="/panchang" className="text-text-muted hover:text-accent-primary">
-            Saved city: {savedCity} →
+            {dict.home.savedCity}: {savedCity} →
           </Link>
         )}
       </div>
@@ -83,7 +96,7 @@ export default function PraharHomeStrip() {
           <BookOpen className="w-4 h-4 text-accent-primary shrink-0" />
           <div className="min-w-0">
             <span className="block text-[10px] uppercase tracking-wider text-text-muted">
-              {lastRead ? 'Resume Reading' : `Today (${weekdayRec.deity})`}
+              {lastRead ? dict.home.resumeReading : weekdayRec.deity}
             </span>
             <span className="block text-sm font-medium text-text-primary truncate">
               {lastRead ? lastRead.title : weekdayRec.title}
@@ -97,9 +110,9 @@ export default function PraharHomeStrip() {
         >
           <CircleDot className="w-4 h-4 text-accent-saffron shrink-0" />
           <div>
-            <span className="block text-[10px] uppercase tracking-wider text-text-muted">Today&apos;s Japamala</span>
+            <span className="block text-[10px] uppercase tracking-wider text-text-muted">{dict.home.todaysJapa}</span>
             <span className="block text-sm font-medium text-text-primary">
-              {todayMalas} {todayMalas === 1 ? 'Mala' : 'Malas'} completed
+              {todayMalas} {dict.home.malasCompleted}
             </span>
           </div>
         </Link>
@@ -114,9 +127,9 @@ export default function PraharHomeStrip() {
             <Sparkles className="w-4 h-4 text-accent-gold shrink-0" />
           )}
           <div>
-            <span className="block text-[10px] uppercase tracking-wider text-text-muted">My Nitya</span>
+            <span className="block text-[10px] uppercase tracking-wider text-text-muted">{dict.nav.nitya}</span>
             <span className="block text-sm font-medium text-text-primary">
-              {routineCount > 0 ? `${routineCount} saved routine${routineCount > 1 ? 's' : ''}` : 'Start a daily routine →'}
+              {routineCount > 0 ? `${routineCount} ${dict.home.savedRoutines}` : dict.home.startRoutine}
             </span>
           </div>
         </Link>

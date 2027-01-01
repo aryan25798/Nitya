@@ -23,6 +23,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import LanguageSelector from '@/components/i18n/LanguageSelector';
 
 interface AdminInfo {
   adminId: string;
@@ -93,6 +95,7 @@ export default function AdminShell({
   admin: AdminInfo;
   children: React.ReactNode;
 }) {
+  const { dict } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -209,12 +212,15 @@ export default function AdminShell({
               <Menu className="w-4 h-4" />
             </button>
             <span className="text-xs text-slate-400">
-              Enterprise Control Center • <strong className="text-amber-300">{admin.roleName}</strong>
+              {dict.admin.controlCenter} • <strong className="text-amber-300">{admin.roleName}</strong>
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 hidden sm:inline">
-            {admin.permissions.length} active RBAC permissions
-          </span>
+          <div className="flex items-center gap-3">
+            <LanguageSelector variant="compact" dark syncCloud={false} ariaLabel={dict.common.languageLabel} />
+            <span className="text-[11px] text-slate-500 hidden sm:inline">
+              {admin.permissions.length} {dict.admin.activePermissions}
+            </span>
+          </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">

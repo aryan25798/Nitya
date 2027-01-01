@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { Clock, Flame } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
+import { getUserSession } from '@/lib/security/session';
+import { getServerLanguage } from '@/lib/i18n/server';
+import { getDictionary } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PujaIndexPage() {
+  const user = await getUserSession();
+  const lang = await getServerLanguage(user?.preferredLanguage);
+  const dict = getDictionary(lang);
   let pujas: Array<{
     slug: string;
     title: string;
@@ -28,10 +34,10 @@ export default async function PujaIndexPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Guided Puja Vidhi</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Traditional Home Worship Guides</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.puja.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.puja.title}</h1>
         <p className="text-sm text-text-secondary max-w-2xl">
-          Step-by-step pujas with samagri checklists, preparation guidance, verified mantras, and regional notes.
+          {dict.puja.subtitle}
         </p>
       </div>
 
@@ -53,7 +59,7 @@ export default async function PujaIndexPage() {
             <h2 className="font-display text-xl font-semibold">{p.title}</h2>
             <p className="text-xs text-text-secondary font-serif line-clamp-3">{p.overview}</p>
             <span className="mt-auto pt-2 text-xs text-accent-primary font-medium capitalize">
-              {p.difficulty} • Open guide →
+              {p.difficulty} • {dict.puja.openGuide}
             </span>
           </Link>
         ))}

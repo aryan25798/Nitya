@@ -22,6 +22,9 @@ import {
 } from 'lucide-react';
 import { CompanionProvider } from './CompanionContext';
 import GlobalCompanion from './GlobalCompanion';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import LanguageSelector from '@/components/i18n/LanguageSelector';
+import type { AppLanguage } from '@/lib/i18n/types';
 
 export interface ShellUser {
   userId: string;
@@ -29,28 +32,13 @@ export interface ShellUser {
   displayName: string;
   authProvider: string;
   avatarUrl?: string | null;
+  preferredLanguage?: AppLanguage;
+  aiLanguage?: AppLanguage;
+  translationLanguage?: AppLanguage;
 }
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/library', label: 'Sacred Library', icon: BookOpen },
-  { href: '/nitya', label: 'My Nitya', icon: ListMusic },
-  { href: '/japamala', label: 'Japamala', icon: CircleDot },
-  { href: '/panchang', label: 'Panchang', icon: Calendar },
-  { href: '/festivals', label: 'Festivals', icon: Sparkles },
-  { href: '/puja', label: 'Puja Vidhi', icon: Flame },
-  { href: '/companion', label: 'AI Companion', icon: Compass },
-];
-
-const MOBILE_BOTTOM = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/library', label: 'Library', icon: BookOpen },
-  { href: '/japamala', label: 'Japa', icon: CircleDot },
-  { href: '/panchang', label: 'Panchang', icon: Calendar },
-  { href: '/nitya', label: 'Nitya', icon: ListMusic },
-];
-
 export default function UserShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+  const { dict, hydrateFromUser } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const [theme, setTheme] = useState<'day' | 'evening'>('day');
@@ -58,6 +46,33 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
   const [isOffline, setIsOffline] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const navItems = [
+    { href: '/', label: dict.nav.home, icon: Home },
+    { href: '/library', label: dict.nav.library, icon: BookOpen },
+    { href: '/nitya', label: dict.nav.nitya, icon: ListMusic },
+    { href: '/japamala', label: dict.nav.japamala, icon: CircleDot },
+    { href: '/panchang', label: dict.nav.panchang, icon: Calendar },
+    { href: '/festivals', label: dict.nav.festivals, icon: Sparkles },
+    { href: '/puja', label: dict.nav.puja, icon: Flame },
+    { href: '/companion', label: dict.nav.companion, icon: Compass },
+  ];
+
+  const mobileBottom = [
+    { href: '/', label: dict.nav.home, icon: Home },
+    { href: '/library', label: dict.nav.shortLibrary, icon: BookOpen },
+    { href: '/japamala', label: dict.nav.shortJapa, icon: CircleDot },
+    { href: '/panchang', label: dict.nav.panchang, icon: Calendar },
+    { href: '/nitya', label: dict.nav.shortNitya, icon: ListMusic },
+  ];
+
+  useEffect(() => {
+    hydrateFromUser({
+      preferredLanguage: user.preferredLanguage,
+      aiLanguage: user.aiLanguage,
+      translationLanguage: user.translationLanguage,
+    });
+  }, [hydrateFromUser, user.preferredLanguage, user.aiLanguage, user.translationLanguage]);
 
   useEffect(() => {
     const saved = localStorage.getItem('nd_theme');
@@ -121,36 +136,36 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
             role="status"
             className="bg-amber-900/90 text-amber-50 text-xs px-4 py-1.5 flex items-center justify-center gap-2"
           >
-            <WifiOff className="w-3.5 h-3.5" />
-            You are offline — reconnect to sync your library and speak with your Companion.
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            {dict.common.offlineBanner}
           </div>
         )}
 
         {/* Desktop & Mobile Top Header */}
         <header className="sticky top-0 z-40 border-b border-border-subtle bg-bg-page/95 backdrop-blur-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-            <Link href="/" className="flex items-center gap-2.5 shrink-0">
-              <span className="w-9 h-9 rounded-full border border-accent-gold/50 bg-bg-surface flex items-center justify-center text-accent-primary shadow-sm">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
+              <span className="w-9 h-9 rounded-full border border-accent-gold/50 bg-bg-surface flex items-center justify-center text-accent-primary shadow-sm shrink-0">
                 <Flame className="w-4 h-4" />
               </span>
-              <div className="leading-tight">
-                <span className="block font-display text-xl font-semibold tracking-wide text-text-primary">
-                  NityaDham
+              <div className="leading-tight min-w-0">
+                <span className="block font-display text-lg sm:text-xl font-semibold tracking-wide text-text-primary truncate">
+                  {dict.common.brand}
                 </span>
-                <span className="hidden sm:block text-[10px] uppercase tracking-[0.18em] text-text-muted">
-                  Digital Pooja Ghar
+                <span className="hidden sm:block text-[10px] uppercase tracking-[0.18em] text-text-muted truncate">
+                  {dict.common.tagline}
                 </span>
               </div>
             </Link>
 
-            <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-0.5">
-              {NAV_ITEMS.map((item) => {
+            <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-0.5 min-w-0">
+              {navItems.map((item) => {
                 const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`px-3 py-1.5 rounded-full text-sm transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 rounded-full text-sm transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-accent-primary text-parchment font-medium'
                         : 'text-text-secondary hover:bg-bg-surface hover:text-text-primary'
@@ -162,12 +177,15 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
               })}
             </nav>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <div className="hidden sm:block">
+                <LanguageSelector variant="compact" ariaLabel={dict.common.languageLabel} />
+              </div>
               <button
                 type="button"
                 onClick={toggleSeniorMode}
-                aria-label={seniorMode ? 'Disable Varishtha large-text mode' : 'Enable Varishtha large-text mode'}
-                title="Varishtha Mode (Larger text & higher contrast)"
+                aria-label={dict.nav.seniorMode}
+                title={dict.nav.seniorMode}
                 className={`px-2 py-1.5 rounded-full border text-xs font-semibold transition-colors min-h-[36px] min-w-[36px] ${
                   seniorMode
                     ? 'bg-accent-primary text-parchment border-accent-primary'
@@ -243,8 +261,11 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                 <p className="font-medium text-text-primary truncate">{user.displayName}</p>
                 <p className="text-text-muted truncate">{user.email}</p>
               </div>
+              <div className="sm:hidden">
+                <LanguageSelector variant="compact" className="w-full justify-between" ariaLabel={dict.common.languageLabel} />
+              </div>
               <div className="flex flex-col gap-1 flex-1">
-                {NAV_ITEMS.map((item) => {
+                {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
                   return (
@@ -267,7 +288,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                   className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-bg-surface"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Verse Card Studio
+                  {dict.nav.cards}
                 </Link>
                 <Link
                   href="/settings"
@@ -275,7 +296,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                   className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-bg-surface"
                 >
                   <Settings className="w-4 h-4" />
-                  Profile &amp; Settings
+                  {dict.nav.settings}
                 </Link>
                 <div className="pt-2 mt-2 border-t border-border-subtle flex flex-col gap-1">
                   <Link
@@ -283,14 +304,14 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                     onClick={() => setDrawerOpen(false)}
                     className="px-3 py-1.5 rounded-lg text-xs text-text-muted hover:bg-bg-surface"
                   >
-                    Privacy Notice (DPDP)
+                    {dict.nav.privacy}
                   </Link>
                   <Link
                     href="/terms"
                     onClick={() => setDrawerOpen(false)}
                     className="px-3 py-1.5 rounded-lg text-xs text-text-muted hover:bg-bg-surface"
                   >
-                    Terms of Service
+                    {dict.nav.terms}
                   </Link>
                   <button
                     type="button"
@@ -298,7 +319,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                     className="mt-2 flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-accent-primary hover:bg-bg-surface text-left"
                   >
                     <LogOut className="w-4 h-4" />
-                    Sign out
+                    {dict.common.signOut}
                   </button>
                 </div>
               </div>
@@ -315,16 +336,16 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
         <footer className="hidden lg:block border-t border-border-subtle bg-bg-surface/60 py-8">
           <div className="max-w-7xl mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-text-muted">
             <div>
-              <span className="font-display text-base text-text-primary mr-2">NityaDham</span>
-              Verified public-domain scriptures, traditional devotion, and mindful daily habits.
+              <span className="font-display text-base text-text-primary mr-2">{dict.common.brand}</span>
+              {dict.common.footerNote}
             </div>
             <div className="flex items-center gap-5">
-              <Link href="/library" className="hover:text-text-primary">Sacred Library</Link>
-              <Link href="/panchang" className="hover:text-text-primary">Panchang</Link>
-              <Link href="/puja" className="hover:text-text-primary">Puja Vidhi</Link>
-              <Link href="/cards" className="hover:text-text-primary">Verse Cards</Link>
-              <Link href="/privacy" className="hover:text-text-primary">Privacy</Link>
-              <Link href="/terms" className="hover:text-text-primary">Terms</Link>
+              <Link href="/library" className="hover:text-text-primary">{dict.nav.library}</Link>
+              <Link href="/panchang" className="hover:text-text-primary">{dict.nav.panchang}</Link>
+              <Link href="/puja" className="hover:text-text-primary">{dict.nav.puja}</Link>
+              <Link href="/cards" className="hover:text-text-primary">{dict.nav.cards}</Link>
+              <Link href="/privacy" className="hover:text-text-primary">{dict.nav.privacy}</Link>
+              <Link href="/terms" className="hover:text-text-primary">{dict.nav.terms}</Link>
             </div>
           </div>
         </footer>
@@ -334,7 +355,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
           aria-label="Mobile navigation"
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border-subtle bg-bg-elevated/95 backdrop-blur-sm grid grid-cols-5 h-16"
         >
-          {MOBILE_BOTTOM.map((item) => {
+          {mobileBottom.map((item) => {
             const Icon = item.icon;
             const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
             return (

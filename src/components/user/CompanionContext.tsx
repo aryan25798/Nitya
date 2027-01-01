@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 export interface CompanionPageContext {
   page: string;
@@ -63,6 +64,7 @@ interface CompanionContextValue {
 const CompanionContext = createContext<CompanionContextValue | null>(null);
 
 export function CompanionProvider({ children }: { children: React.ReactNode }) {
+  const { aiLanguage, dict } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [pageContext, setPageContextState] = useState<CompanionPageContext>({ page: 'home' });
   const [hasBottomAudioPlayer, setHasBottomAudioPlayer] = useState(false);
@@ -145,6 +147,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             conversationId,
             message: clean,
+            language: aiLanguage,
             pageContext,
             stream: true,
           }),
@@ -155,7 +158,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
             ...prev,
             {
               role: 'assistant',
-              content: 'Your session has expired. Please sign in again to continue our conversation.',
+              content: dict.companion.sessionExpired,
             },
           ]);
           return;
@@ -167,7 +170,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
             ...prev,
             {
               role: 'assistant',
-              content: data.error || 'I am unable to respond right now. Please try again in a moment.',
+              content: data.error || dict.companion.unavailableError,
             },
           ]);
           return;
@@ -266,7 +269,7 @@ export function CompanionProvider({ children }: { children: React.ReactNode }) {
         abortRef.current = null;
       }
     },
-    [conversationId, loading, pageContext, refreshConversations]
+    [aiLanguage, conversationId, dict.companion.sessionExpired, dict.companion.unavailableError, loading, pageContext, refreshConversations]
   );
 
   const openCompanion = useCallback(

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, LocateFixed, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
 import { CITY_PRESETS } from '@/lib/panchang/cities';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 interface PanchangData {
   date: string;
@@ -31,6 +32,7 @@ interface PanchangData {
 }
 
 export default function PanchangPage() {
+  const { dict } = useLanguage();
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [city, setCity] = useState('New Delhi');
   const [tradition, setTradition] = useState<'purnimanta' | 'amanta'>('purnimanta');
@@ -113,10 +115,10 @@ export default function PanchangPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Daily Panchang</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Vedic Astronomical Almanac</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.panchang.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.panchang.title}</h1>
         <p className="text-sm text-text-secondary">
-          Computed for your saved city and timezone using Jean Meeus solar/lunar ephemeris and Lahiri Ayanamsa.
+          {dict.panchang.subtitle}
         </p>
       </div>
 

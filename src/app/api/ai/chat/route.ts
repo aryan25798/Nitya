@@ -32,6 +32,7 @@ const PageContextSchema = z
 const ChatSchema = z.object({
   conversationId: z.string().uuid().optional(),
   message: z.string().min(1).max(2000),
+  language: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
   contextScriptureSlug: z.string().max(120).optional(),
   contextVerseNumber: z.number().int().min(1).max(10000).optional(),
   pageContext: PageContextSchema,
@@ -64,9 +65,11 @@ export async function POST(req: Request) {
   };
 
   try {
+    const effectiveLanguage = parsed.data.language ?? user.aiLanguage ?? user.preferredLanguage ?? 'en';
     const result = await runCompanionTurn({
       conversationId: parsed.data.conversationId,
       message: parsed.data.message,
+      language: effectiveLanguage,
       contextScriptureSlug: parsed.data.contextScriptureSlug,
       contextVerseNumber: parsed.data.contextVerseNumber,
       pageContext: parsed.data.pageContext,

@@ -2,8 +2,11 @@
 
 import React, { useState } from 'react';
 import { ShieldCheck, Lock } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import LanguageSelector from '@/components/i18n/LanguageSelector';
 
 export default function SuperadminLoginPage() {
+  const { dict } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
@@ -42,13 +45,16 @@ export default function SuperadminLoginPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 space-y-6 shadow-2xl">
+        <div className="flex justify-end">
+          <LanguageSelector variant="compact" dark syncCloud={false} ariaLabel={dict.common.languageLabel} />
+        </div>
         <div className="space-y-2 text-center">
           <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto">
             <ShieldCheck className="w-6 h-6 text-amber-400" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">NityaDham Superadmin</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{dict.admin.loginTitle}</h1>
           <p className="text-xs text-slate-400">
-            Independent administrative control center. All access attempts are audited.
+            {dict.admin.loginSubtitle}
           </p>
         </div>
 

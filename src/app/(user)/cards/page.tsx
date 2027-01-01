@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Download, Share2 } from 'lucide-react';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 const THEMES = [
   { id: 'parchment', label: 'Warm Parchment', bg: '#FAF6F0', fg: '#1A1512', accent: '#C83E2B', border: '#B99A62' },
@@ -25,6 +26,7 @@ interface VerseOption {
 }
 
 function VerseCardsStudio() {
+  const { dict } = useLanguage();
   useCompanionPageContext({ page: 'cards' });
   const searchParams = useSearchParams();
   const initialSlug = searchParams.get('slug') || '';
@@ -197,10 +199,10 @@ function VerseCardsStudio() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Client-Side Studio</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Shareable Verse Card Generator</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.cards.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.cards.title}</h1>
         <p className="text-sm text-text-secondary">
-          Pick any verified scripture verse or customize your own card for WhatsApp Status (1080×1920) or Square posts (1080×1080).
+          {dict.cards.subtitle}
         </p>
       </div>
 

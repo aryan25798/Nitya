@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BookOpen, Check, Compass, Search, ShieldCheck } from 'lucide-react';
 import { idbGetAll } from '@/lib/offline/idb';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 interface ScriptureItem {
   id: string;
@@ -48,6 +49,7 @@ const JOURNEYS = [
 ];
 
 export default function SacredLibraryPage() {
+  const { dict } = useLanguage();
   useCompanionPageContext({ page: 'library' });
   const [items, setItems] = useState<ScriptureItem[]>([]);
   const [offlineSlugs, setOfflineSlugs] = useState<Set<string>>(new Set());
@@ -96,10 +98,10 @@ export default function SacredLibraryPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Sacred Library</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Verified Scriptures &amp; Prayers</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.library.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.library.title}</h1>
         <p className="text-sm text-text-secondary max-w-2xl">
-          Every text includes scholarly attribution, original script, IAST transliteration, word-by-word meanings, and offline save support.
+          {dict.library.subtitle}
         </p>
       </div>
 
@@ -113,12 +115,12 @@ export default function SacredLibraryPage() {
           >
             <div>
               <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-accent-sandalwood font-semibold">
-                <Compass className="w-3 h-3" /> Guided Path
+                <Compass className="w-3 h-3" /> {dict.library.journeysTitle}
               </span>
               <h2 className="font-display text-lg font-semibold">{j.title}</h2>
               <p className="text-xs text-text-secondary">{j.desc}</p>
             </div>
-            <span className="text-accent-primary text-sm shrink-0">Begin →</span>
+            <span className="text-accent-primary text-sm shrink-0">{dict.common.open} →</span>
           </Link>
         ))}
       </div>
@@ -131,18 +133,18 @@ export default function SacredLibraryPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title, deity, or verse theme..."
-            aria-label="Search scriptures"
+            placeholder={dict.library.searchPlaceholder}
+            aria-label={dict.library.searchPlaceholder}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border-subtle bg-bg-elevated text-sm text-text-primary placeholder:text-text-muted"
           />
         </div>
         <select
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
-          aria-label="Filter by original language"
+          aria-label={dict.library.allLanguages}
           className="px-4 py-2.5 rounded-xl border border-border-subtle bg-bg-elevated text-sm text-text-primary"
         >
-          <option value="all">All Languages</option>
+          <option value="all">{dict.library.allLanguages}</option>
           <option value="Sanskrit">Sanskrit</option>
           <option value="Hindi">Hindi</option>
           <option value="Awadhi">Awadhi</option>
@@ -154,7 +156,7 @@ export default function SacredLibraryPage() {
             offlineOnly ? 'bg-emerald-700 text-white border-emerald-700' : 'border-border-subtle bg-bg-elevated text-text-secondary'
           }`}
         >
-          Saved Offline ({offlineSlugs.size})
+          {dict.library.offlineOnly} ({offlineSlugs.size})
         </button>
       </div>
 

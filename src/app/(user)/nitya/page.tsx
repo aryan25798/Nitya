@@ -15,6 +15,7 @@ import {
 import { idbDelete, idbGetAll, idbPut } from '@/lib/offline/idb';
 import { syncGuestDataToCloud } from '@/lib/offline/sync';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 interface RoutineStep {
   title: string;
@@ -66,6 +67,7 @@ const DEFAULT_COLLECTIONS = [
 const SANKALPA_KEY = 'nd_sankalpas';
 
 export default function MyNityaPage() {
+  const { dict } = useLanguage();
   useCompanionPageContext({ page: 'nitya' });
   const [tab, setTab] = useState<'sadhana' | 'collections'>('sadhana');
   const [routines, setRoutines] = useState<LocalRoutine[]>([]);
@@ -284,10 +286,10 @@ export default function MyNityaPage() {
     <div className="space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">My Sadhana</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold">My Nitya &amp; Sankalpa</h1>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.nitya.eyebrow}</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.nitya.title}</h1>
           <p className="text-sm text-text-secondary">
-            Unifies your daily routines, AI-created plans, 11/21/40-day Sankalpa vows, and saved collections — offline first.
+            {dict.nitya.subtitle}
           </p>
         </div>
         <button

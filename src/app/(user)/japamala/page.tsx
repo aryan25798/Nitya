@@ -13,6 +13,7 @@ import {
 import { idbGetAll, idbPut } from '@/lib/offline/idb';
 import { playBeadClick, playTempleBell } from '@/lib/audio/chimes';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 const BEADS_PER_MALA = 108;
 const SYNC_EVERY_N_BEADS = 18;
@@ -36,6 +37,7 @@ interface MalaSession {
 }
 
 export default function JapamalaPage() {
+  const { dict } = useLanguage();
   const [mantra, setMantra] = useState(MANTRAS[0]!);
   const [customMantra, setCustomMantra] = useState('');
   const [bead, setBead] = useState(0);
@@ -282,8 +284,8 @@ export default function JapamalaPage() {
   return (
     <div className={containerCls}>
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.22em] text-accent-sandalwood">Digital Japamala</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">108-Bead Sacred Counter</h1>
+        <p className="text-xs uppercase tracking-[0.22em] text-accent-sandalwood">{dict.japamala.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.japamala.title}</h1>
         {zenMode && <p className="text-sm text-text-secondary font-serif">{activeMantra}</p>}
       </div>
 

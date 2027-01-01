@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
+import { normalizeMultilingualQuery } from '@/lib/i18n/search';
 import type { McpToolMetadata } from '../types';
 
 export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
@@ -13,9 +14,10 @@ export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
     jsonSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Search keyword (e.g. Hanuman Chalisa, Shiva, Ekadashi)' },
+        query: { type: 'string', description: 'Search keyword in Hindi, Hinglish, English, or Sanskrit' },
         category: { type: 'string', description: 'Category filter (chalisa, stotram, mantra, aarti, bhagavad_gita, upanishads, suktam)' },
         deity: { type: 'string', description: 'Deity filter (e.g. Shiva, Hanuman, Ganesha, Krishna, Lakshmi)' },
+        language: { type: 'string', enum: ['hi', 'hinglish', 'en', 'sa'], description: 'Preferred response language' },
       },
     },
   },
@@ -56,7 +58,7 @@ export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
       type: 'object',
       properties: {
         slug: { type: 'string' },
-        languageCode: { type: 'string', description: 'Language code (en, hi)' },
+        languageCode: { type: 'string', enum: ['en', 'hi', 'hinglish', 'sa'], description: 'Language code (en, hi, hinglish, sa)' },
         verseNumber: { type: 'number' },
       },
       required: ['slug'],
@@ -100,9 +102,14 @@ export function createScriptureMcpServer(): McpServer {
 
   server.tool(
     'search_scriptures',
-    'Search published verified scriptures by keyword, category, or deity.',
-    { query: z.string().optional(), category: z.string().optional(), deity: z.string().optional() },
-    async ({ query, category, deity }) => {
+    'Search published verified scriptures by keyword in Hindi, Hinglish, English, or Sanskrit, category, or deity.',
+    {
+      query: z.string().optional(),
+      category: z.string().optional(),
+      deity: z.string().optional(),
+      language: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
+    },
+    async ({ query, category, deity, language }) => {
       const db = getDb();
       const conds = [`publication_status = 'published'`];
       const params: unknown[] = [];
@@ -111,19 +118,35 @@ export function createScriptureMcpServer(): McpServer {
         conds.push(`category = $${params.length}`);
       }
       if (deity) {
-        params.push(`%${deity}%`);
-        conds.push(`deity ILIKE $${params.length}`);
+        const nd = normalizeMultilingualQuery(deity);
+        const deityTerms = nd.terms.length > 0 ? nd.terms : [deity];
+        const parts: string[] = [];
+        for (const t of deityTerms) {
+          params.push(`%${t}%`);
+          parts.push(`(deity ILIKE $${params.length} OR search_aliases::text ILIKE $${params.length})`);
+        }
+        conds.push(`(${parts.join(' OR ')})`);
       }
       if (query) {
-        params.push(`%${query}%`);
-        conds.push(`(title ILIKE $${params.length} OR subtitle ILIKE $${params.length} OR summary ILIKE $${params.length} OR deity ILIKE $${params.length})`);
+        const nq = normalizeMultilingualQuery(query);
+        if (nq.terms.length > 0) {
+          const parts: string[] = [];
+          for (const t of nq.terms) {
+            params.push(`%${t}%`);
+            const idx = params.length;
+            parts.push(
+              `(title ILIKE $${idx} OR subtitle ILIKE $${idx} OR summary ILIKE $${idx} OR deity ILIKE $${idx} OR slug ILIKE $${idx} OR search_aliases::text ILIKE $${idx})`
+            );
+          }
+          conds.push(`(${parts.join(' OR ')})`);
+        }
       }
       const res = await db.query(
-        `SELECT slug, title, subtitle, category, deity, original_language, duration_minutes, verification_status
+        `SELECT slug, title, subtitle, category, deity, original_language, primary_script, duration_minutes, verification_status
          FROM scriptures WHERE ${conds.join(' AND ')} ORDER BY is_featured DESC, title ASC LIMIT 12`,
         params
       );
-      return ok({ items: res.rows });
+      return ok({ requestedLanguage: language ?? 'en', items: res.rows });
     }
   );
 
@@ -169,10 +192,24 @@ export function createScriptureMcpServer(): McpServer {
 
   server.tool(
     'get_translations',
-    'Get verified translations and word meanings for a scripture.',
-    { slug: z.string().min(1), languageCode: z.string().default('en'), verseNumber: z.number().int().optional() },
+    'Get verified translations and word meanings for a scripture. Never substitutes another language silently.',
+    {
+      slug: z.string().min(1),
+      languageCode: z.enum(['en', 'hi', 'hinglish', 'sa']).default('en'),
+      verseNumber: z.number().int().optional(),
+    },
     async ({ slug, languageCode, verseNumber }) => {
       const db = getDb();
+      const availRes = await db.query<{ language_code: string }>(
+        `SELECT DISTINCT t.language_code
+         FROM translations t
+         JOIN scripture_verses v ON v.id = t.verse_id
+         JOIN scriptures s ON s.id = v.scripture_id
+         WHERE s.slug = $1 AND s.publication_status = 'published'`,
+        [slug]
+      );
+      const availableLanguages = availRes.rows.map((r) => r.language_code);
+
       const params: unknown[] = [slug, languageCode];
       let extra = '';
       if (verseNumber !== undefined) {
@@ -188,7 +225,26 @@ export function createScriptureMcpServer(): McpServer {
          ORDER BY v.verse_number ASC`,
         params
       );
-      return ok({ slug, languageCode, translations: res.rows });
+
+      if (res.rows.length === 0) {
+        return ok({
+          slug,
+          requestedLanguage: languageCode,
+          available: false,
+          availableLanguages,
+          translations: [],
+          notice:
+            'Verified translation is not yet available in this language. Do not fabricate or silently substitute another language.',
+        });
+      }
+
+      return ok({
+        slug,
+        requestedLanguage: languageCode,
+        available: true,
+        availableLanguages,
+        translations: res.rows,
+      });
     }
   );
 

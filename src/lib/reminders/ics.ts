@@ -12,11 +12,17 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+import { REMINDER_MESSAGES } from '@/lib/i18n/reminders';
+import { DEFAULT_LANGUAGE, normalizeLanguage, type AppLanguage } from '@/lib/i18n/types';
+
 export function buildDailyPrayerIcs(input: {
   title: string;
   timeOfDay: string; // HH:MM
   description?: string;
+  language?: AppLanguage;
 }): string {
+  const lang = normalizeLanguage(input.language, DEFAULT_LANGUAGE);
+  const msgs = REMINDER_MESSAGES[lang];
   const [hhStr, mmStr] = input.timeOfDay.split(':');
   const hh = Number(hhStr) || 7;
   const mm = Number(mmStr) || 0;
@@ -41,7 +47,7 @@ export function buildDailyPrayerIcs(input: {
     `DTEND:${dtEnd}`,
     'RRULE:FREQ=DAILY',
     `SUMMARY:${escapeIcsText(input.title)}`,
-    `DESCRIPTION:${escapeIcsText(input.description || 'Daily prayer reminder from NityaDham Digital Pooja Ghar.')}`,
+    `DESCRIPTION:${escapeIcsText(input.description || msgs.icsDescription)}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT5M',
     'ACTION:DISPLAY',
@@ -56,7 +62,10 @@ export function buildFestivalPrepIcs(input: {
   name: string;
   festivalDate: string; // YYYY-MM-DD
   description?: string;
+  language?: AppLanguage;
 }): string {
+  const lang = normalizeLanguage(input.language, DEFAULT_LANGUAGE);
+  const msgs = REMINDER_MESSAGES[lang];
   const [y, m, d] = input.festivalDate.split('-').map(Number);
   const dtStart = `${y}${pad2(m || 1)}${pad2(d || 1)}`;
   const nextDay = new Date(Date.UTC(y || 2027, (m || 1) - 1, (d || 1) + 1));
@@ -80,7 +89,7 @@ export function buildFestivalPrepIcs(input: {
     'BEGIN:VALARM',
     'TRIGGER:-P1D',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcsText(`Tomorrow: ${input.name} — prepare samagri & vrat items`)}`,
+    `DESCRIPTION:${escapeIcsText(msgs.festivalPrep(input.name))}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',

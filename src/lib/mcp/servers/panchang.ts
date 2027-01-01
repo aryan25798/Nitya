@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
+import { normalizeMultilingualQuery } from '@/lib/i18n/search';
 import { calculatePanchang } from '@/lib/panchang/calculator';
 import { CITY_PRESETS } from '@/lib/panchang/cities';
 import type { McpToolMetadata } from '../types';
@@ -93,15 +94,24 @@ export function createPanchangMcpServer(): McpServer {
     return ok({ date: p.date, city: p.city, nakshatra: p.nakshatra, yoga: p.yoga, karana: p.karana, sourceInfo: p.sourceInfo });
   });
 
-  server.tool('get_festival', 'Lookup festival', { query: z.string().min(1) }, async ({ query }) => {
+  server.tool('get_festival', 'Lookup festival in Hindi, Hinglish, English, or Sanskrit', { query: z.string().min(1), language: z.enum(['hi', 'hinglish', 'en', 'sa']).optional() }, async ({ query, language }) => {
     const db = getDb();
+    const nq = normalizeMultilingualQuery(query);
+    const terms = nq.terms.length > 0 ? nq.terms : [query];
+    const params: unknown[] = [];
+    const parts: string[] = [];
+    for (const t of terms) {
+      params.push(`%${t}%`);
+      const idx = params.length;
+      parts.push(`(name ILIKE $${idx} OR slug ILIKE $${idx} OR category ILIKE $${idx} OR search_aliases::text ILIKE $${idx})`);
+    }
     const res = await db.query(
       `SELECT slug, name, festival_date, category, deity, tithi_name, description, observance_notes, recommended_scripture_slugs
-       FROM festivals WHERE publication_status = 'published' AND (name ILIKE $1 OR slug ILIKE $1 OR category ILIKE $1)
+       FROM festivals WHERE publication_status = 'published' AND (${parts.join(' OR ')})
        ORDER BY festival_date ASC LIMIT 5`,
-      [`%${query}%`]
+      params
     );
-    return ok({ items: res.rows });
+    return ok({ requestedLanguage: language ?? 'en', items: res.rows });
   });
 
   server.tool('get_upcoming_observances', 'Upcoming festivals and vrats', { category: z.string().optional(), limit: z.number().int().min(1).max(20).default(6) }, async ({ category, limit }) => {

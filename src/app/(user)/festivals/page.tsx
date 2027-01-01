@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CalendarPlus, Sparkles } from 'lucide-react';
 import { buildFestivalPrepIcs, downloadIcsFile } from '@/lib/reminders/ics';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 interface Festival {
   id: string;
@@ -20,6 +21,7 @@ interface Festival {
 }
 
 export default function FestivalsPage() {
+  const { dict, language } = useLanguage();
   useCompanionPageContext({ page: 'festivals' });
   const [items, setItems] = useState<Festival[]>([]);
   const [category, setCategory] = useState('all');
@@ -39,6 +41,7 @@ export default function FestivalsPage() {
       name: f.name,
       festivalDate: f.festival_date,
       description: `${f.description}${f.observance_notes ? ` | Prep: ${f.observance_notes}` : ''}`,
+      language,
     });
     downloadIcsFile(`nityadham-${f.slug}.ics`, ics);
   };
@@ -46,10 +49,10 @@ export default function FestivalsPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Sacred Calendar</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Festivals, Ekadashi &amp; Vrats</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.festivals.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.festivals.title}</h1>
         <p className="text-sm text-text-secondary">
-          Includes T-1 day calendar preparation alerts (.ics) so you can gather samagri in advance.
+          {dict.festivals.subtitle}
         </p>
       </div>
 

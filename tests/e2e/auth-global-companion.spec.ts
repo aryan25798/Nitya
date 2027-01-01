@@ -62,7 +62,7 @@ test.describe('Authenticated Sanctuary, Global AI Companion & 11-Viewport Respon
     await expect(dialog).toContainText(/Context: Hanuman Chalisa/i);
 
     // Send a natural question and confirm NO raw MCP JSON / tool names / SUCCESS tokens leak
-    await dialog.getByLabel('Message AI Spiritual Companion').fill('Show me Hanuman Chalisa in Hindi with meaning');
+    await dialog.locator('input[type="text"]').fill('Show me Hanuman Chalisa in Hindi with meaning');
     await dialog.getByRole('button', { name: /send message/i }).click();
     await expect(dialog).toContainText(/Hanuman Chalisa/i, { timeout: 15000 });
     await page.waitForTimeout(800);

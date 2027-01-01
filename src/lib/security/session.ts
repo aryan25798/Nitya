@@ -17,6 +17,10 @@ export interface AuthenticatedUser {
   emailVerified: boolean;
   authProvider: string;
   avatarUrl?: string | null;
+  preferredLanguage: 'hi' | 'hinglish' | 'en' | 'sa';
+  aiLanguage: 'hi' | 'hinglish' | 'en' | 'sa';
+  translationLanguage: 'hi' | 'hinglish' | 'en' | 'sa';
+  preferredScript: string;
 }
 
 export interface AuthenticatedAdmin {
@@ -62,9 +66,14 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     email_verified: boolean;
     auth_provider: string;
     avatar_url: string | null;
+    preferred_language: string | null;
+    ai_language: string | null;
+    translation_language: string | null;
+    preferred_script: string | null;
   }>(
     `SELECT s.id AS session_id, u.id AS user_id, u.email, p.display_name, u.status,
-            u.email_verified, u.auth_provider, u.avatar_url
+            u.email_verified, u.auth_provider, u.avatar_url,
+            p.preferred_language, p.ai_language, p.translation_language, p.preferred_script
      FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -78,6 +87,8 @@ export async function getUserFromToken(token: string | undefined | null): Promis
   );
   const row = res.rows[0];
   if (!row) return null;
+  const safeLang = (val: string | null): 'hi' | 'hinglish' | 'en' | 'sa' =>
+    val === 'hi' || val === 'hinglish' || val === 'en' || val === 'sa' ? val : 'en';
   return {
     sessionId: row.session_id,
     userId: row.user_id,
@@ -87,6 +98,10 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     emailVerified: row.email_verified,
     authProvider: row.auth_provider || 'email',
     avatarUrl: row.avatar_url,
+    preferredLanguage: safeLang(row.preferred_language),
+    aiLanguage: safeLang(row.ai_language ?? row.preferred_language),
+    translationLanguage: safeLang(row.translation_language ?? row.preferred_language),
+    preferredScript: row.preferred_script || 'Devanagari',
   };
 }
 

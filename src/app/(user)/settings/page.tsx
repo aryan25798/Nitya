@@ -3,10 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarPlus, CheckCircle2, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
+import { Bell, CalendarPlus, CheckCircle2, Database, Download, Globe, LogOut, Shield, Trash2, User } from 'lucide-react';
 import { getStorageEstimate, idbClearAll } from '@/lib/offline/idb';
 import { buildDailyPrayerIcs, downloadIcsFile } from '@/lib/reminders/ics';
 import { useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import LanguageSelector from '@/components/i18n/LanguageSelector';
+import { LANGUAGE_META, SUPPORTED_LANGUAGES, type AppLanguage } from '@/lib/i18n/types';
+import { getLocalizedReminderMessage } from '@/lib/i18n/reminders';
 
 interface UserInfo {
   id: string;
@@ -25,6 +29,7 @@ interface Reminder {
 
 export default function SettingsPage() {
   useCompanionPageContext({ page: 'settings' });
+  const { language, aiLanguage, translationLanguage, setPreferences, dict } = useLanguage();
   const router = useRouter();
   const [user, setUser] = useState<UserInfo | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -127,8 +132,8 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Profile &amp; Preferences</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Account, Reminders &amp; Storage</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.settings.eyebrow}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{dict.settings.title}</h1>
       </div>
 
       {message && (
@@ -136,6 +141,74 @@ export default function SettingsPage() {
           {message}
         </div>
       )}
+
+      {/* Language & Script Preferences */}
+      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-5">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
+            <Globe className="w-5 h-5 text-accent-gold" /> {dict.settings.languageTitle}
+          </h2>
+          <p className="text-xs text-text-secondary">{dict.settings.languageSubtitle}</p>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-text-secondary">{dict.settings.uiLanguageLabel}</p>
+          <LanguageSelector
+            variant="cards"
+            value={language}
+            ariaLabel={dict.settings.uiLanguageLabel}
+            onChange={async (next) => {
+              const ok = await setPreferences({ preferredLanguage: next, syncAllLanguages: false });
+              setMessage(ok ? dict.settings.languageSaved : dict.errors.network);
+            }}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border-subtle/70">
+          <label className="space-y-1.5 text-xs">
+            <span className="font-medium text-text-secondary block">{dict.settings.aiLanguageLabel}</span>
+            <select
+              value={aiLanguage}
+              onChange={async (e) => {
+                const ok = await setPreferences({ aiLanguage: e.target.value as AppLanguage });
+                setMessage(ok ? dict.settings.languageSaved : dict.errors.network);
+              }}
+              className="w-full h-10 px-3 rounded-lg border border-border-subtle bg-bg-surface text-sm text-text-primary"
+            >
+              {SUPPORTED_LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_META[code].displayLabel}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-1.5 text-xs">
+            <span className="font-medium text-text-secondary block">{dict.settings.translationLanguageLabel}</span>
+            <select
+              value={translationLanguage}
+              onChange={async (e) => {
+                const ok = await setPreferences({ translationLanguage: e.target.value as AppLanguage });
+                setMessage(ok ? dict.settings.languageSaved : dict.errors.network);
+              }}
+              className="w-full h-10 px-3 rounded-lg border border-border-subtle bg-bg-surface text-sm text-text-primary"
+            >
+              {SUPPORTED_LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_META[code].displayLabel}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-3 text-xs space-y-1">
+          <span className="text-[10px] uppercase tracking-wider text-text-muted block">
+            {dict.settings.reminderPreviewLabel}
+          </span>
+          <p className="text-text-primary font-medium">{getLocalizedReminderMessage(remTitle, remTime, language)}</p>
+        </div>
+      </section>
 
       {/* Verified Account Section */}
       <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-4">

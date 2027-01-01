@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
+import { normalizeMultilingualQuery } from '@/lib/i18n/search';
 import type { McpToolMetadata } from '../types';
 
 export const PUJA_TOOLS_META: McpToolMetadata[] = [
@@ -53,13 +54,34 @@ function ok(data: unknown) {
 export function createPujaMcpServer(): McpServer {
   const server = new McpServer({ name: 'nityadham-puja-mcp', version: '1.0.0' });
 
-  server.tool('search_puja_guides', 'Search puja guides', { query: z.string().optional() }, async ({ query }) => {
-    const db = getDb();
-    const res = query
-      ? await db.query(`SELECT slug, title, deity, duration_minutes, difficulty FROM puja_guides WHERE publication_status = 'published' AND (title ILIKE $1 OR deity ILIKE $1) ORDER BY title ASC`, [`%${query}%`])
-      : await db.query(`SELECT slug, title, deity, duration_minutes, difficulty FROM puja_guides WHERE publication_status = 'published' ORDER BY title ASC`);
-    return ok({ items: res.rows });
-  });
+  server.tool(
+    'search_puja_guides',
+    'Search puja guides in Hindi, Hinglish, English, or Sanskrit',
+    { query: z.string().optional(), language: z.enum(['hi', 'hinglish', 'en', 'sa']).optional() },
+    async ({ query, language }) => {
+      const db = getDb();
+      if (!query) {
+        const res = await db.query(
+          `SELECT slug, title, deity, duration_minutes, difficulty FROM puja_guides WHERE publication_status = 'published' ORDER BY title ASC`
+        );
+        return ok({ requestedLanguage: language ?? 'en', items: res.rows });
+      }
+      const nq = normalizeMultilingualQuery(query);
+      const terms = nq.terms.length > 0 ? nq.terms : [query];
+      const params: unknown[] = [];
+      const parts: string[] = [];
+      for (const t of terms) {
+        params.push(`%${t}%`);
+        const idx = params.length;
+        parts.push(`(title ILIKE $${idx} OR deity ILIKE $${idx} OR slug ILIKE $${idx} OR search_aliases::text ILIKE $${idx})`);
+      }
+      const res = await db.query(
+        `SELECT slug, title, deity, duration_minutes, difficulty FROM puja_guides WHERE publication_status = 'published' AND (${parts.join(' OR ')}) ORDER BY title ASC`,
+        params
+      );
+      return ok({ requestedLanguage: language ?? 'en', items: res.rows });
+    }
+  );
 
   server.tool('get_puja_details', 'Get puja details', { slug: z.string() }, async ({ slug }) => {
     const db = getDb();

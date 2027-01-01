@@ -4,16 +4,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Compass, History, Plus, Send, Sparkles, Square } from 'lucide-react';
 import { useCompanion, useCompanionPageContext } from '@/components/user/CompanionContext';
 import { ReferenceChip, renderSafeCompanionMarkdown } from '@/components/user/GlobalCompanion';
-
-const SUGGESTIONS = [
-  'Show me Hanuman Chalisa in Hindi with meaning',
-  'What is today’s Panchang and tithi?',
-  'Find upcoming Ekadashi and festivals',
-  'Show me Rudrabhishek puja guides',
-];
+import { useLanguage } from '@/components/i18n/LanguageContext';
 
 export default function CompanionPage() {
+  const { dict } = useLanguage();
   useCompanionPageContext({ page: 'companion' });
+  const SUGGESTIONS = [
+    dict.companion.suggestChalisa,
+    dict.companion.suggestPanchang,
+    dict.companion.suggestFestivals,
+    dict.companion.suggestPuja,
+  ];
   const {
     messages,
     conversations,
@@ -39,13 +40,13 @@ export default function CompanionPage() {
     <div className="max-w-4xl mx-auto flex flex-col gap-5 min-h-[72vh]">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Grounded Spiritual Guide</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.companion.eyebrow}</p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold flex items-center gap-2.5">
             <Compass className="w-7 h-7 text-accent-gold" />
-            AI Spiritual Companion
+            {dict.companion.title}
           </h1>
           <p className="text-sm text-text-secondary">
-            Speak naturally to explore verified scriptures, meanings, daily routines, Panchang timings, and guided pujas.
+            {dict.companion.subtitle}
           </p>
         </div>
         <div className="flex gap-2">
@@ -54,14 +55,14 @@ export default function CompanionPage() {
             onClick={startNewChat}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border-subtle bg-bg-elevated text-xs hover:border-accent-gold transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" /> New Chat
+            <Plus className="w-3.5 h-3.5" /> {dict.companion.newChat}
           </button>
           <button
             type="button"
             onClick={() => setHistoryOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border-subtle bg-bg-elevated text-xs hover:border-accent-gold transition-colors"
           >
-            <History className="w-3.5 h-3.5" /> History ({conversations.length})
+            <History className="w-3.5 h-3.5" /> {dict.companion.history} ({conversations.length})
           </button>
         </div>
       </div>
@@ -139,7 +140,7 @@ export default function CompanionPage() {
             </div>
           ))
         )}
-        {loading && <div className="text-xs text-text-muted italic">Preparing your response…</div>}
+        {loading && <div className="text-xs text-text-muted italic">{dict.companion.preparing}</div>}
       </div>
 
       {/* Input Bar */}
@@ -154,25 +155,25 @@ export default function CompanionPage() {
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask for a scripture, Panchang, routine, or explanation…"
-          aria-label="Message AI Companion"
+          placeholder={dict.companion.fullInputPlaceholder}
+          aria-label={dict.companion.title}
           className="flex-1 min-w-0 h-12 px-4 rounded-xl border border-border-subtle bg-bg-elevated text-sm"
         />
         {loading ? (
           <button
             type="button"
             onClick={cancelActiveRequest}
-            aria-label="Cancel response"
+            aria-label={dict.common.stop}
             className="h-12 px-4 rounded-xl bg-stone text-parchment inline-flex items-center gap-1.5 text-sm shrink-0"
           >
-            <Square className="w-4 h-4" /> Stop
+            <Square className="w-4 h-4" /> {dict.common.stop}
           </button>
         ) : (
           <button
             type="submit"
             className="h-12 px-5 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment inline-flex items-center gap-1.5 text-sm font-medium shrink-0"
           >
-            <Send className="w-4 h-4" /> Send
+            <Send className="w-4 h-4" /> {dict.common.send}
           </button>
         )}
       </form>

@@ -3,8 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import LanguageSelector from '@/components/i18n/LanguageSelector';
 
 export default function RegisterPage() {
+  const { language, setLanguage, dict } = useLanguage();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,6 +43,7 @@ export default function RegisterPage() {
           displayName: displayName.trim(),
           email: email.trim(),
           password,
+          preferredLanguage: language,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -107,13 +111,23 @@ export default function RegisterPage() {
   return (
     <div className="max-w-md mx-auto w-full rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-8 shadow-sm space-y-6">
       <div className="space-y-1.5">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Begin Your Practice</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">{dict.auth.registerEyebrow}</p>
         <h1 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
-          Create your account
+          {dict.auth.registerTitle}
         </h1>
         <p className="text-sm text-text-secondary">
-          Every NityaDham account is verified to keep your personal routines, Japamala, and AI chats private.
+          {dict.auth.registerSubtitle}
         </p>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-text-secondary">{dict.auth.chooseLanguage}</p>
+        <LanguageSelector
+          variant="cards"
+          value={language}
+          onChange={(lang) => void setLanguage(lang, { syncCloud: false, syncAll: true })}
+          ariaLabel={dict.auth.chooseLanguage}
+        />
       </div>
 
       {error && (

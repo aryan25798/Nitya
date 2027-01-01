@@ -3,10 +3,13 @@ import {
   Cormorant_Garamond,
   Eczar,
   Lora,
+  Noto_Sans_Devanagari,
   Noto_Serif_Devanagari,
   Plus_Jakarta_Sans,
   Tiro_Devanagari_Hindi,
 } from 'next/font/google';
+import { getServerLanguage } from '@/lib/i18n/server';
+import { LanguageProvider } from '@/components/i18n/LanguageContext';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -37,6 +40,13 @@ const jakarta = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ['devanagari'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-sans-devanagari',
+  display: 'swap',
+});
+
 const notoDevanagari = Noto_Serif_Devanagari({
   subsets: ['devanagari'],
   weight: ['400', '500', '600', '700'],
@@ -64,15 +74,19 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const initialLang = await getServerLanguage();
   return (
     <html
-      lang="en"
+      lang={initialLang === 'hinglish' ? 'en-IN' : initialLang}
+      data-lang={initialLang}
       data-theme="day"
-      className={`${cormorant.variable} ${eczar.variable} ${lora.variable} ${jakarta.variable} ${notoDevanagari.variable} ${tiroDevanagari.variable}`}
+      className={`${cormorant.variable} ${eczar.variable} ${lora.variable} ${jakarta.variable} ${notoSansDevanagari.variable} ${notoDevanagari.variable} ${tiroDevanagari.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <LanguageProvider initialLanguage={initialLang}>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

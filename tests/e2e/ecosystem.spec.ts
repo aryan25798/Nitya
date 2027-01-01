@@ -30,8 +30,8 @@ test.describe('User Platform E2E Journeys', () => {
     await expect(page).toHaveURL(/\/reader\/hanuman-chalisa/);
     await expect(page.getByText(/श्रीगुरु चरन सरोज रज/)).toBeVisible();
 
-    // Toggle Hindi meaning and Save Offline
-    await page.getByRole('button', { name: /Meaning:/i }).click();
+    // Select Hindi meaning from 4-mode selector and Save Offline
+    await page.getByLabel(/Meaning language/i).selectOption('hi');
     await expect(page.getByText(/श्री गुरु महाराज के चरण-कमलों/)).toBeVisible();
     await page.getByRole('button', { name: /Save Offline/i }).click();
     await expect(page.getByText(/Saved Offline/i)).toBeVisible();

@@ -12,6 +12,8 @@ const VerseSchema = z.object({
   iast: z.string().optional(),
   meaningEn: z.string().optional(),
   meaningHi: z.string().optional(),
+  meaningHinglish: z.string().optional(),
+  meaningSa: z.string().optional(),
   provenance: z.enum(['traditional_verified', 'editorial_reviewed', 'ai_assisted']).default('editorial_reviewed'),
 });
 
@@ -47,21 +49,21 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         [newId(), actualVerseId, parsed.data.iast]
       );
     }
-    if (parsed.data.meaningEn) {
-      await tx.query(
-        `INSERT INTO translations (id, verse_id, language_code, full_meaning, provenance)
-         VALUES ($1,$2,'en',$3,$4)
-         ON CONFLICT (verse_id, language_code) DO UPDATE SET full_meaning = EXCLUDED.full_meaning, updated_at = NOW()`,
-        [newId(), actualVerseId, parsed.data.meaningEn, parsed.data.provenance]
-      );
-    }
-    if (parsed.data.meaningHi) {
-      await tx.query(
-        `INSERT INTO translations (id, verse_id, language_code, full_meaning, provenance)
-         VALUES ($1,$2,'hi',$3,$4)
-         ON CONFLICT (verse_id, language_code) DO UPDATE SET full_meaning = EXCLUDED.full_meaning, updated_at = NOW()`,
-        [newId(), actualVerseId, parsed.data.meaningHi, parsed.data.provenance]
-      );
+    const upserts: Array<[string, string | undefined]> = [
+      ['en', parsed.data.meaningEn],
+      ['hi', parsed.data.meaningHi],
+      ['hinglish', parsed.data.meaningHinglish],
+      ['sa', parsed.data.meaningSa],
+    ];
+    for (const [langCode, meaningText] of upserts) {
+      if (meaningText && meaningText.trim()) {
+        await tx.query(
+          `INSERT INTO translations (id, verse_id, language_code, full_meaning, provenance)
+           VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (verse_id, language_code) DO UPDATE SET full_meaning = EXCLUDED.full_meaning, provenance = EXCLUDED.provenance, updated_at = NOW()`,
+          [newId(), actualVerseId, langCode, meaningText.trim(), parsed.data.provenance]
+        );
+      }
     }
   });
 

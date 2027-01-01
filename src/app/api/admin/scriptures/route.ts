@@ -63,7 +63,11 @@ export async function GET(req: Request) {
             s.primary_script, s.summary, s.copyright_info, s.verification_status,
             s.publication_status, s.is_featured, s.duration_minutes, s.content_version,
             s.version, s.updated_at,
-            (SELECT COUNT(*)::int FROM scripture_verses v WHERE v.scripture_id = s.id) AS verse_count
+            (SELECT COUNT(*)::int FROM scripture_verses v WHERE v.scripture_id = s.id) AS verse_count,
+            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'en') AS trans_en,
+            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hi') AS trans_hi,
+            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'hinglish') AS trans_hinglish,
+            (SELECT COUNT(DISTINCT t.verse_id)::int FROM translations t JOIN scripture_verses v ON v.id = t.verse_id WHERE v.scripture_id = s.id AND t.language_code = 'sa') AS trans_sa
      FROM scriptures s
      WHERE ${where}
      ORDER BY s.updated_at DESC

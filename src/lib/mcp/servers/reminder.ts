@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getDb } from '@/lib/db/client';
 import { newId } from '@/lib/security/password';
+import { getLocalizedReminderMessage } from '@/lib/i18n/reminders';
 import type { ActorContext, McpToolMetadata } from '../types';
 
 export const REMINDER_TOOLS_META: McpToolMetadata[] = [
@@ -17,6 +18,7 @@ export const REMINDER_TOOLS_META: McpToolMetadata[] = [
         title: { type: 'string' },
         timeOfDay: { type: 'string', description: '24-hour HH:MM format e.g. 07:00' },
         scriptureSlug: { type: 'string' },
+        languageCode: { type: 'string', enum: ['hi', 'hinglish', 'en', 'sa'] },
       },
       required: ['title', 'timeOfDay'],
     },
@@ -72,17 +74,34 @@ export function createReminderMcpServer(actor: ActorContext): McpServer {
 
   server.tool(
     'create_reminder',
-    'Create a reminder',
-    { title: z.string().min(1), timeOfDay: z.string().regex(/^\d{2}:\d{2}$/), scriptureSlug: z.string().optional() },
-    async ({ title, timeOfDay, scriptureSlug }) => {
+    'Create a reminder in the user preferred language',
+    {
+      title: z.string().min(1),
+      timeOfDay: z.string().regex(/^\d{2}:\d{2}$/),
+      scriptureSlug: z.string().optional(),
+      languageCode: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
+    },
+    async ({ title, timeOfDay, scriptureSlug, languageCode }) => {
       const userId = uid();
       const db = getDb();
+      const langRes = await db.query<{ preferred_language: string }>(
+        'SELECT preferred_language FROM user_profiles WHERE user_id = $1 LIMIT 1',
+        [userId]
+      );
+      const effectiveLang = languageCode || langRes.rows[0]?.preferred_language || 'en';
       const id = newId();
       await db.query(
-        `INSERT INTO reminders (id, user_id, title, scripture_slug, time_of_day, status) VALUES ($1,$2,$3,$4,$5,'active')`,
-        [id, userId, title, scriptureSlug ?? null, timeOfDay]
+        `INSERT INTO reminders (id, user_id, title, scripture_slug, time_of_day, language_code, status) VALUES ($1,$2,$3,$4,$5,$6,'active')`,
+        [id, userId, title, scriptureSlug ?? null, timeOfDay, effectiveLang]
       );
-      return ok({ id, title, timeOfDay, status: 'active' });
+      return ok({
+        id,
+        title,
+        timeOfDay,
+        languageCode: effectiveLang,
+        notificationMessage: getLocalizedReminderMessage(title, timeOfDay, effectiveLang),
+        status: 'active',
+      });
     }
   );
 

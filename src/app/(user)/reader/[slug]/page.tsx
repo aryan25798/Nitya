@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { idbGet, idbPut } from '@/lib/offline/idb';
 import { useCompanion, useCompanionPageContext } from '@/components/user/CompanionContext';
+import { useLanguage } from '@/components/i18n/LanguageContext';
+import { LANGUAGE_META, SUPPORTED_LANGUAGES, type AppLanguage } from '@/lib/i18n/types';
 
 interface Verse {
   id: string;
@@ -63,9 +65,14 @@ const FONT_SIZES = {
 
 export default function ScriptureReaderPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
+  const { dict, translationLanguage } = useLanguage();
   const [scripture, setScripture] = useState<ScriptureDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [lang, setLang] = useState<'en' | 'hi'>('en');
+  const [lang, setLang] = useState<AppLanguage>(translationLanguage || 'en');
+
+  useEffect(() => {
+    setLang(translationLanguage);
+  }, [translationLanguage]);
   const [showTranslit, setShowTranslit] = useState(true);
   const [showWords, setShowWords] = useState(false);
   const [showMeaning, setShowMeaning] = useState(true);
@@ -108,7 +115,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
       const raw = localStorage.getItem('nd_reader_prefs');
       if (raw) {
         const p = JSON.parse(raw) as {
-          lang?: 'en' | 'hi';
+          lang?: AppLanguage;
           showTranslit?: boolean;
           showWords?: boolean;
           showMeaning?: boolean;
@@ -218,8 +225,10 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
   const openStudyLens = (v: Verse) => {
     if (!scripture) return;
     setActiveVerseIdx(Math.max(0, scripture.verses.findIndex((item) => item.verse_number === v.verse_number)));
+    const targetLangLabel =
+      lang === 'hi' ? 'Hindi' : lang === 'sa' ? 'Sanskrit' : lang === 'hinglish' ? 'Hinglish' : 'English';
     openCompanion(
-      `Briefly explain the meaning and daily spiritual takeaway of ${scripture.title} (${v.section_title || `verse ${v.verse_number}`}) in simple ${lang === 'hi' ? 'Hindi' : 'English'}.`
+      `Briefly explain the meaning and daily spiritual takeaway of ${scripture.title} (${v.section_title || `verse ${v.verse_number}`}) in simple ${targetLangLabel}.`
     );
   };
 
@@ -361,13 +370,21 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
       {/* Typography & Layer Controls */}
       <div className="rounded-xl border border-border-subtle bg-bg-surface p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-            className="px-2.5 py-1 rounded-full bg-bg-elevated border border-border-subtle font-medium"
-          >
-            Meaning: {lang === 'en' ? 'English' : 'हिन्दी'}
-          </button>
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bg-elevated border border-border-subtle font-medium">
+            <span className="text-text-muted">{dict.reader.meaningLanguage}:</span>
+            <select
+              aria-label={dict.reader.meaningLanguage}
+              value={lang}
+              onChange={(e) => setLang(e.target.value as AppLanguage)}
+              className="bg-transparent outline-none font-medium text-text-primary cursor-pointer"
+            >
+              {SUPPORTED_LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {LANGUAGE_META[code].nativeLabel}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => setShowTranslit(!showTranslit)}
@@ -375,7 +392,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               showTranslit ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
             }`}
           >
-            IAST
+            {dict.reader.transliteration}
           </button>
           <button
             type="button"
@@ -384,7 +401,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               showWords ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
             }`}
           >
-            Word Meaning
+            {dict.reader.wordByWord}
           </button>
           <button
             type="button"
@@ -393,7 +410,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               showMeaning ? 'bg-accent-primary text-parchment border-accent-primary' : 'bg-bg-elevated border-border-subtle'
             }`}
           >
-            Full Meaning
+            {dict.reader.meaning}
           </button>
         </div>
         <div className="flex items-center gap-1">
@@ -416,7 +433,9 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
       <div className="space-y-5">
         {scripture.verses.map((v, idx) => {
           const active = isPlaying && activeVerseIdx === idx;
-          const tr = v.translations?.[lang] || v.translations?.en;
+          // NEVER silently substitute another language when the selected translation is missing!
+          const tr = v.translations?.[lang];
+          const availableLangs = SUPPORTED_LANGUAGES.filter((code) => Boolean(v.translations?.[code]?.fullMeaning));
           return (
             <article
               key={v.id}
@@ -487,16 +506,40 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
                 </div>
               )}
 
-              {showMeaning && tr?.fullMeaning && (
+              {showMeaning && tr?.fullMeaning ? (
                 <div className="pt-3 border-t border-border-subtle/70 space-y-1">
                   <span className="text-[10px] uppercase tracking-widest text-text-muted">
-                    {tr.provenance === 'ai_assisted' ? 'AI-Assisted Explanation' : 'Traditional Verified Meaning'}
+                    {tr.provenance === 'ai_assisted' ? dict.reader.aiAssistedMeaning : dict.reader.verifiedMeaning}
                   </span>
                   <p className="font-serif text-sm sm:text-base text-text-secondary leading-relaxed">
                     {tr.fullMeaning}
                   </p>
                 </div>
-              )}
+              ) : showMeaning ? (
+                <div className="pt-3 border-t border-border-subtle/70 rounded-xl bg-bg-surface/80 p-3.5 space-y-2 text-xs">
+                  <p className="font-medium text-text-primary">{dict.reader.missingTranslationTitle}</p>
+                  <p className="text-text-secondary leading-relaxed">{dict.reader.missingTranslationBody}</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {availableLangs.map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => setLang(code)}
+                        className="px-2.5 py-1 rounded-full border border-border-subtle bg-bg-elevated hover:border-accent-gold text-text-primary font-medium"
+                      >
+                        {dict.reader.switchToAvailable}: {LANGUAGE_META[code].nativeLabel}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => openStudyLens(v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent-primary/10 border border-accent-primary/30 text-accent-primary font-medium"
+                    >
+                      <Compass className="w-3 h-3" /> {dict.reader.askAiExplanation}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </article>
           );
         })}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
 import { getUserSession } from '@/lib/security/session';
+import { normalizeMultilingualQuery } from '@/lib/i18n/search';
 
 export async function GET(req: Request) {
   const user = await getUserSession();
@@ -33,8 +34,18 @@ export async function GET(req: Request) {
     conditions.push('s.is_featured = TRUE');
   }
   if (q) {
-    params.push(`%${q}%`);
-    conditions.push(`(s.title ILIKE $${params.length} OR s.subtitle ILIKE $${params.length} OR s.deity ILIKE $${params.length} OR s.summary ILIKE $${params.length})`);
+    const nq = normalizeMultilingualQuery(q);
+    if (nq.terms.length > 0) {
+      const orParts: string[] = [];
+      for (const term of nq.terms) {
+        params.push(`%${term}%`);
+        const idx = params.length;
+        orParts.push(
+          `(s.title ILIKE $${idx} OR s.subtitle ILIKE $${idx} OR s.deity ILIKE $${idx} OR s.summary ILIKE $${idx} OR s.slug ILIKE $${idx} OR s.search_aliases::text ILIKE $${idx})`
+        );
+      }
+      conditions.push(`(${orParts.join(' OR ')})`);
+    }
   }
 
   const where = conditions.join(' AND ');

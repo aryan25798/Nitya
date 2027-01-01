@@ -2,11 +2,17 @@ import Link from 'next/link';
 import { BookOpen, Calendar, CircleDot, Compass, Flame, ListMusic, Sparkles, Sun } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
 import { calculatePanchang } from '@/lib/panchang/calculator';
+import { getUserSession } from '@/lib/security/session';
+import { getServerLanguage } from '@/lib/i18n/server';
+import { getDictionary } from '@/lib/i18n';
 import PraharHomeStrip from '@/components/user/PraharHomeStrip';
 
 export const dynamic = 'force-dynamic';
 
 export default async function UserHomePage() {
+  const user = await getUserSession();
+  const lang = await getServerLanguage(user?.preferredLanguage);
+  const dict = getDictionary(lang);
   const today = new Date().toISOString().slice(0, 10);
   const panchang = calculatePanchang({ date: today, city: 'New Delhi' });
 
@@ -56,12 +62,10 @@ export default async function UserHomePage() {
           <div className="lg:col-span-7 space-y-5">
             <PraharHomeStrip />
             <h1 className="font-display text-3xl sm:text-5xl font-semibold text-text-primary leading-tight">
-              A quiet sanctuary for sacred reading, daily prayer, and mindful devotion.
+              {dict.home.heroTitle}
             </h1>
             <p className="font-serif text-base sm:text-lg text-text-secondary max-w-2xl leading-relaxed">
-              Explore verified public-domain scriptures with IAST transliteration and word-by-word meanings,
-              maintain your daily Nitya routine offline, chant with a tactile 108-bead Japamala, and consult
-              our source-grounded AI spiritual companion.
+              {dict.home.heroSubtitle}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link
@@ -69,49 +73,49 @@ export default async function UserHomePage() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-accent-primary text-parchment text-sm font-medium hover:opacity-95 transition"
               >
                 <BookOpen className="w-4 h-4" />
-                Open Sacred Library
+                {dict.home.openLibrary}
               </Link>
               <Link
                 href="/japamala"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border-subtle bg-bg-surface text-text-primary text-sm font-medium hover:border-accent-gold transition"
               >
                 <CircleDot className="w-4 h-4 text-accent-saffron" />
-                Start Japamala
+                {dict.home.startJapamala}
               </Link>
               <Link
                 href="/companion"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-border-subtle bg-bg-surface text-text-primary text-sm font-medium hover:border-accent-gold transition"
               >
                 <Compass className="w-4 h-4 text-accent-gold" />
-                Ask Companion
+                {dict.home.askCompanion}
               </Link>
             </div>
           </div>
 
           {/* Today's Panchang Panel */}
           <div className="lg:col-span-5 rounded-xl border border-border-subtle bg-bg-surface p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sun className="w-4 h-4 text-accent-saffron" />
-                <h2 className="font-display text-lg font-semibold">Today&apos;s Panchang</h2>
+                <Sun className="w-4 h-4 text-accent-saffron shrink-0" />
+                <h2 className="font-display text-lg font-semibold">{dict.home.todaysPanchang}</h2>
               </div>
               <span className="text-xs text-text-muted">{panchang.city} • {panchang.date}</span>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">Tithi</span>
+                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.tithi}</span>
                 <span className="font-medium text-text-primary">{panchang.tithi}</span>
               </div>
               <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">Nakshatra</span>
+                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.nakshatra}</span>
                 <span className="font-medium text-text-primary">{panchang.nakshatra}</span>
               </div>
               <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">Sunrise / Sunset</span>
+                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.sunriseSunset}</span>
                 <span className="font-medium text-text-primary text-xs">{panchang.sunrise} / {panchang.sunset}</span>
               </div>
               <div className="p-2.5 rounded-lg bg-bg-elevated border border-border-subtle">
-                <span className="block text-[11px] uppercase tracking-wider text-text-muted">Rahu Kaal</span>
+                <span className="block text-[11px] uppercase tracking-wider text-text-muted">{dict.home.rahuKaal}</span>
                 <span className="font-medium text-text-primary text-xs">{panchang.rahuKaal}</span>
               </div>
             </div>
@@ -119,7 +123,7 @@ export default async function UserHomePage() {
               href="/panchang"
               className="block text-center text-xs font-medium text-accent-primary hover:underline pt-1"
             >
-              View full Panchang & choose city →
+              {dict.home.fullPanchangLink}
             </Link>
           </div>
         </div>
@@ -128,10 +132,10 @@ export default async function UserHomePage() {
       {/* Quick Spiritual Paths */}
       <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { href: '/nitya', title: 'My Nitya', desc: 'Pratah, Sandhya & daily routines', icon: ListMusic },
-          { href: '/puja', title: 'Guided Pujas', desc: '7 verified vidhis with samagri', icon: Flame },
-          { href: '/festivals', title: 'Festivals', desc: 'Ekadashi, Purnima & vrat calendar', icon: Sparkles },
-          { href: '/cards', title: 'Verse Cards', desc: 'Create WhatsApp & Story art', icon: Calendar },
+          { href: '/nitya', title: dict.home.quickNityaTitle, desc: dict.home.quickNityaDesc, icon: ListMusic },
+          { href: '/puja', title: dict.home.quickPujaTitle, desc: dict.home.quickPujaDesc, icon: Flame },
+          { href: '/festivals', title: dict.home.quickFestivalsTitle, desc: dict.home.quickFestivalsDesc, icon: Sparkles },
+          { href: '/cards', title: dict.home.quickCardsTitle, desc: dict.home.quickCardsDesc, icon: Calendar },
         ].map((card) => {
           const Icon = card.icon;
           return (
@@ -153,14 +157,14 @@ export default async function UserHomePage() {
         <div className="flex items-end justify-between">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-text-primary">
-              Featured Sacred Texts
+              {dict.home.featuredTitle}
             </h2>
             <p className="text-sm text-text-secondary">
-              Public-domain traditional texts with verified IAST transliteration and meanings.
+              {dict.home.featuredSubtitle}
             </p>
           </div>
           <Link href="/library" className="text-sm text-accent-primary font-medium hover:underline">
-            View all →
+            {dict.common.viewAll} →
           </Link>
         </div>
 
@@ -175,7 +179,7 @@ export default async function UserHomePage() {
                 <span className="uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--badge-bg)] text-[var(--badge-text)] font-medium">
                   {item.category.replace('_', ' ')}
                 </span>
-                <span className="text-text-muted">{item.duration_minutes} min • {item.original_language}</span>
+                <span className="text-text-muted">{item.duration_minutes} {dict.common.minutes} • {item.original_language}</span>
               </div>
               <h3 className="font-display text-xl font-semibold text-text-primary">{item.title}</h3>
               {item.subtitle && (
@@ -183,7 +187,7 @@ export default async function UserHomePage() {
               )}
               <div className="pt-2 mt-auto flex items-center justify-between text-xs text-text-muted">
                 <span>{item.deity || 'Universal'}</span>
-                <span className="text-accent-primary font-medium">Read →</span>
+                <span className="text-accent-primary font-medium">{dict.common.read} →</span>
               </div>
             </Link>
           ))}
@@ -194,9 +198,9 @@ export default async function UserHomePage() {
       {upcomingFestivals.length > 0 && (
         <section className="rounded-xl border border-border-subtle bg-bg-surface p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-semibold">Upcoming Festivals & Vrats</h2>
+            <h2 className="font-display text-2xl font-semibold">{dict.home.upcomingFestivals}</h2>
             <Link href="/festivals" className="text-sm text-accent-primary hover:underline">
-              Full calendar →
+              {dict.home.fullCalendar}
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

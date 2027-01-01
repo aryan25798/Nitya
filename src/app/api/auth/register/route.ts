@@ -10,6 +10,7 @@ const RegisterSchema = z.object({
   email: z.string().email().max(255),
   password: z.string().min(8).max(128),
   displayName: z.string().min(1).max(80).optional(),
+  preferredLanguage: z.enum(['hi', 'hinglish', 'en', 'sa']).optional(),
 });
 
 export async function POST(req: Request) {
@@ -68,7 +69,13 @@ export async function POST(req: Request) {
        VALUES ($1,$2,$3,'active',FALSE,'email')`,
       [userId, email, hashPassword(parsed.data.password)]
     );
-    await tx.query(`INSERT INTO user_profiles (user_id, display_name) VALUES ($1,$2)`, [userId, displayName]);
+    const prefLang = parsed.data.preferredLanguage ?? 'en';
+    const prefScript = prefLang === 'hi' || prefLang === 'sa' ? 'Devanagari' : 'Devanagari';
+    await tx.query(
+      `INSERT INTO user_profiles (user_id, display_name, preferred_language, ai_language, translation_language, preferred_script)
+       VALUES ($1,$2,$3,$3,$3,$4)`,
+      [userId, displayName, prefLang, prefScript]
+    );
     await tx.query(`INSERT INTO user_preferences (user_id) VALUES ($1)`, [userId]);
     await tx.query(`INSERT INTO japamala_goals (id, user_id, daily_malas) VALUES ($1,$2,1)`, [newId(), userId]);
     await tx.query(

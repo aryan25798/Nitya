@@ -13,6 +13,10 @@ interface ScriptureRow {
   verification_status: string;
   publication_status: string;
   verse_count: number;
+  trans_en?: number;
+  trans_hi?: number;
+  trans_hinglish?: number;
+  trans_sa?: number;
   version: number;
   updated_at: string;
 }
@@ -29,7 +33,7 @@ export default function AdminScripturesPage() {
   const [form, setForm] = useState({ slug: '', title: '', category: 'mantra', deity: '', originalLanguage: 'Sanskrit', summary: '' });
   const [editorId, setEditorId] = useState<string | null>(null);
   const [editorTitle, setEditorTitle] = useState('');
-  const [verseForm, setVerseForm] = useState({ verseNumber: 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', provenance: 'editorial_reviewed' });
+  const [verseForm, setVerseForm] = useState({ verseNumber: 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', meaningHinglish: '', meaningSa: '', provenance: 'editorial_reviewed' });
   const [previewModal, setPreviewModal] = useState<{ affectedCount: number; warnings: string[]; requiresDualApproval: boolean } | null>(null);
 
   const load = useCallback(async () => {
@@ -107,7 +111,7 @@ export default function AdminScripturesPage() {
   const openVerseEditor = (row: ScriptureRow) => {
     setEditorId(row.id);
     setEditorTitle(row.title);
-    setVerseForm({ verseNumber: (row.verse_count || 0) + 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', provenance: 'editorial_reviewed' });
+    setVerseForm({ verseNumber: (row.verse_count || 0) + 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', meaningHinglish: '', meaningSa: '', provenance: 'editorial_reviewed' });
   };
 
   const saveVerse = async (e: React.FormEvent) => {
@@ -273,6 +277,7 @@ export default function AdminScripturesPage() {
               <th className="p-3">Category</th>
               <th className="p-3">Language</th>
               <th className="p-3">Verses</th>
+              <th className="p-3">Translations</th>
               <th className="p-3">Status</th>
               <th className="p-3">Ver</th>
               <th className="p-3">Actions</th>
@@ -293,6 +298,29 @@ export default function AdminScripturesPage() {
                 <td className="p-3 text-slate-300 capitalize">{row.category.replace('_', ' ')}</td>
                 <td className="p-3 text-slate-300">{row.original_language}</td>
                 <td className="p-3 text-slate-300">{row.verse_count}</td>
+                <td className="p-3">
+                  <div className="flex flex-wrap gap-1 text-[10px] font-mono">
+                    {([['EN', row.trans_en ?? 0], ['HI', row.trans_hi ?? 0], ['HGL', row.trans_hinglish ?? 0], ['SA', row.trans_sa ?? 0]] as const).map(([lbl, cnt]) => {
+                      const complete = row.verse_count > 0 && cnt >= row.verse_count;
+                      const partial = cnt > 0 && !complete;
+                      return (
+                        <span
+                          key={lbl}
+                          title={`${lbl}: ${cnt}/${row.verse_count}`}
+                          className={`px-1.5 py-0.5 rounded border ${
+                            complete
+                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                              : partial
+                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                : 'border-slate-700 bg-slate-950 text-slate-500'
+                          }`}
+                        >
+                          {lbl} {cnt}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </td>
                 <td className="p-3">
                   <span className={`px-2 py-0.5 rounded text-[10px] uppercase ${
                     row.publication_status === 'published' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'
@@ -338,7 +366,14 @@ export default function AdminScripturesPage() {
             <textarea required rows={3} value={verseForm.originalText} onChange={(e) => setVerseForm({ ...verseForm, originalText: e.target.value })} placeholder="Original Devanagari text" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
             <textarea rows={2} value={verseForm.iast} onChange={(e) => setVerseForm({ ...verseForm, iast: e.target.value })} placeholder="IAST Transliteration" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
             <textarea rows={2} value={verseForm.meaningEn} onChange={(e) => setVerseForm({ ...verseForm, meaningEn: e.target.value })} placeholder="English Meaning" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
-            <textarea rows={2} value={verseForm.meaningHi} onChange={(e) => setVerseForm({ ...verseForm, meaningHi: e.target.value })} placeholder="Hindi Meaning" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.meaningHi} onChange={(e) => setVerseForm({ ...verseForm, meaningHi: e.target.value })} placeholder="Hindi Meaning (देवनागरी)" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.meaningHinglish} onChange={(e) => setVerseForm({ ...verseForm, meaningHinglish: e.target.value })} placeholder="Hinglish Meaning (Roman script)" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.meaningSa} onChange={(e) => setVerseForm({ ...verseForm, meaningSa: e.target.value })} placeholder="Sanskrit Explanation (संस्कृतम्)" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <select value={verseForm.provenance} onChange={(e) => setVerseForm({ ...verseForm, provenance: e.target.value })} aria-label="Translation provenance" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs">
+              <option value="traditional_verified">Traditional Verified</option>
+              <option value="editorial_reviewed">Editorial Reviewed</option>
+              <option value="ai_assisted">AI-Assisted (requires review)</option>
+            </select>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditorId(null)} className="px-3 py-2 rounded bg-slate-800 text-xs">Cancel</button>
               <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 text-xs font-semibold">Save Verse</button>
