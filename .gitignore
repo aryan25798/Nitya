@@ -4,6 +4,7 @@ out/
 dist/
 .local/
 .backups/
+.vercel/
 .env
 .env.local
 .env.*.local

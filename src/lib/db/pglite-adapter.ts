@@ -22,7 +22,7 @@ async function getPgliteInstance(dataDir: string): Promise<PGlite> {
     return db;
   }
 
-  const resolved = path.resolve(process.cwd(), dataDir);
+  const resolved = path.resolve(/*turbopackIgnore: true*/ process.cwd(), dataDir);
   fs.mkdirSync(resolved, { recursive: true });
 
   const map = getInstanceMap();
