@@ -98,7 +98,7 @@ export async function executeMcpTool(input: {
         domain,
         input.toolName,
         input.actor.actorType,
-        input.actor.userId ?? input.actor.adminId ?? input.actor.guestSessionId ?? null,
+        input.actor.userId ?? input.actor.adminId ?? null,
         input.actor.correlationId,
         input.idempotencyKey ?? null,
         status,
@@ -135,7 +135,19 @@ export async function executeMcpTool(input: {
     };
   }
 
-  // Authentication check
+  // Strict authentication check: NO anonymous or guest MCP tool execution
+  if (!input.actor.userId && !input.actor.adminId) {
+    const durationMs = await logExec(meta.domain, 'denied', 'Authenticated user session required');
+    return {
+      ok: false,
+      toolName: meta.name,
+      domain: meta.domain,
+      status: 'denied',
+      error: `Authentication required to execute '${meta.name}'`,
+      durationMs,
+    };
+  }
+
   if (meta.requiresAuth && !input.actor.userId) {
     const durationMs = await logExec(meta.domain, 'denied', 'Authentication required');
     return {
@@ -149,7 +161,7 @@ export async function executeMcpTool(input: {
   }
 
   // Rate limit check per domain + actor
-  const rlKey = `mcp:${meta.domain}:${input.actor.userId || input.actor.guestSessionId || 'anon'}`;
+  const rlKey = `mcp:${meta.domain}:${input.actor.userId || input.actor.adminId}`;
   const rl = await checkRateLimitAsync(rlKey, cfg.rate_limit_per_min || 60, 60_000);
   if (!rl.allowed) {
     const durationMs = await logExec(meta.domain, 'denied', 'Rate limit exceeded');

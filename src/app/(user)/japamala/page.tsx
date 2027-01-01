@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { idbGetAll, idbPut } from '@/lib/offline/idb';
 import { playBeadClick, playTempleBell } from '@/lib/audio/chimes';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 const BEADS_PER_MALA = 108;
 const SYNC_EVERY_N_BEADS = 18;
@@ -54,6 +55,13 @@ export default function JapamalaPage() {
 
   const activeMantra = mantra === 'Custom Mantra...' ? customMantra.trim() || 'Om Namah Shivaya' : mantra;
 
+  useCompanionPageContext({
+    page: 'japamala',
+    mantra: activeMantra,
+    beadCount: bead,
+    completedMalas: malas,
+  });
+
   const pushToServer = useCallback((payload: MalaSession, useBeacon = false) => {
     const body = JSON.stringify(payload);
     unsyncedTapsRef.current = 0;
@@ -92,7 +100,7 @@ export default function JapamalaPage() {
     fetch('/api/japamala/goals')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && !data.guest && data.goal) {
+        if (data && data.goal) {
           if (data.goal.daily_malas) setGoal(data.goal.daily_malas);
         }
       })

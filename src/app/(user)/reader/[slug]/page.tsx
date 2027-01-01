@@ -15,9 +15,9 @@ import {
   Share2,
   ShieldCheck,
   Volume2,
-  X,
 } from 'lucide-react';
 import { idbGet, idbPut } from '@/lib/offline/idb';
+import { useCompanion, useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface Verse {
   id: string;
@@ -82,10 +82,20 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
   const [repeatCount, setRepeatCount] = useState(0);
   const stopFlagRef = useRef(false);
 
-  // Contextual "Ask AI about this verse" slide-over
-  const [studyVerse, setStudyVerse] = useState<Verse | null>(null);
-  const [studyReply, setStudyReply] = useState<string | null>(null);
-  const [studyLoading, setStudyLoading] = useState(false);
+  // Connect to single Global AI Spiritual Companion
+  const { openCompanion, setHasBottomAudioPlayer } = useCompanion();
+  const activeVerseNumber = scripture?.verses[activeVerseIdx]?.verse_number;
+  useCompanionPageContext({
+    page: 'reader',
+    scriptureSlug: slug,
+    scriptureTitle: scripture?.title,
+    verseNumber: activeVerseNumber,
+  });
+
+  useEffect(() => {
+    setHasBottomAudioPlayer(true);
+    return () => setHasBottomAudioPlayer(false);
+  }, [setHasBottomAudioPlayer]);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -205,29 +215,12 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
     flash('Copied verse with attribution');
   };
 
-  const openStudyLens = async (v: Verse) => {
+  const openStudyLens = (v: Verse) => {
     if (!scripture) return;
-    setStudyVerse(v);
-    setStudyReply(null);
-    setStudyLoading(true);
-    try {
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `Briefly explain the meaning and daily spiritual takeaway of ${scripture.title} (${v.section_title || `verse ${v.verse_number}`}) in simple ${lang === 'hi' ? 'Hindi' : 'English'}.`,
-          contextScriptureSlug: scripture.slug,
-          contextVerseNumber: v.verse_number,
-          stream: false,
-        }),
-      });
-      const data = await res.json();
-      setStudyReply(res.ok ? data.content : data.error || 'AI explanation is currently unavailable.');
-    } catch {
-      setStudyReply('Offline mode: showing the verified traditional meaning above.');
-    } finally {
-      setStudyLoading(false);
-    }
+    setActiveVerseIdx(Math.max(0, scripture.verses.findIndex((item) => item.verse_number === v.verse_number)));
+    openCompanion(
+      `Briefly explain the meaning and daily spiritual takeaway of ${scripture.title} (${v.section_title || `verse ${v.verse_number}`}) in simple ${lang === 'hi' ? 'Hindi' : 'English'}.`
+    );
   };
 
   const speakSequence = (startVerseIdx: number, currentRep: number) => {
@@ -565,36 +558,6 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
-      {/* Contextual AI Verse Study Lens Drawer */}
-      {studyVerse && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-stone/40" onClick={() => setStudyVerse(null)} />
-          <aside className="relative w-full max-w-md bg-bg-elevated border-l border-border-subtle p-6 flex flex-col gap-4 z-10 overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider text-accent-sandalwood font-medium">
-                AI-Assisted Verse Study
-              </span>
-              <button type="button" onClick={() => setStudyVerse(null)} aria-label="Close study drawer" className="p-1.5 rounded-full hover:bg-bg-surface">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="rounded-xl bg-bg-surface border border-border-subtle p-4 space-y-1.5">
-              <span className="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold">Verified Original Text</span>
-              <p className="devanagari-text text-base whitespace-pre-line">{studyVerse.original_text}</p>
-            </div>
-            <div className="rounded-xl bg-bg-page border border-accent-gold/30 p-4 space-y-2">
-              <span className="text-[10px] uppercase tracking-wider text-accent-sandalwood font-semibold">
-                AI-Assisted Reflection
-              </span>
-              {studyLoading ? (
-                <p className="text-xs text-text-muted italic">Reflecting with verified scripture context…</p>
-              ) : (
-                <p className="text-sm text-text-secondary whitespace-pre-wrap leading-relaxed">{studyReply}</p>
-              )}
-            </div>
-          </aside>
-        </div>
-      )}
     </div>
   );
 }

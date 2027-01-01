@@ -15,13 +15,13 @@ export async function POST(req: Request) {
   const ip = getClientIp(req);
   const rl = await checkRateLimitAsync(`auth:login:${ip}`, 30, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many login attempts' }, { status: 429 });
+    return NextResponse.json({ error: 'Too many login attempts. Please wait a moment.' }, { status: 429 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = LoginSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid credentials payload' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid email or password format.' }, { status: 400 });
   }
 
   const email = parsed.data.email.trim().toLowerCase();
@@ -31,12 +31,14 @@ export async function POST(req: Request) {
     email: string;
     password_hash: string;
     status: string;
+    email_verified: boolean;
+    auth_provider: string;
     display_name: string | null;
   }>(
-    `SELECT u.id, u.email, u.password_hash, u.status, p.display_name
+    `SELECT u.id, u.email, u.password_hash, u.status, u.email_verified, u.auth_provider, p.display_name
      FROM users u
      LEFT JOIN user_profiles p ON p.user_id = u.id
-     WHERE u.email = $1 LIMIT 1`,
+     WHERE LOWER(u.email) = LOWER($1) LIMIT 1`,
     [email]
   );
 
@@ -46,7 +48,18 @@ export async function POST(req: Request) {
   }
 
   if (user.status !== 'active') {
-    return NextResponse.json({ error: `Account is currently ${user.status}` }, { status: 403 });
+    return NextResponse.json({ error: 'This account is currently unavailable.' }, { status: 403 });
+  }
+
+  // Strictly block unverified email/password accounts from accessing the platform
+  if (!user.email_verified) {
+    return NextResponse.json(
+      {
+        error: 'Please verify your email address before signing in.',
+        emailUnverified: true,
+      },
+      { status: 403 }
+    );
   }
 
   await db.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
@@ -67,7 +80,13 @@ export async function POST(req: Request) {
   });
 
   const response = NextResponse.json({
-    user: { id: user.id, email: user.email, displayName: user.display_name || user.email.split('@')[0] },
+    user: {
+      id: user.id,
+      email: user.email,
+      displayName: user.display_name || user.email.split('@')[0],
+      authProvider: user.auth_provider,
+      emailVerified: true,
+    },
   });
   response.cookies.set(USER_SESSION_COOKIE, session.token, cookieOptions(session.expiresAt));
   return response;

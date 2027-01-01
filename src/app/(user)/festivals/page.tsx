@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CalendarPlus, Sparkles } from 'lucide-react';
 import { buildFestivalPrepIcs, downloadIcsFile } from '@/lib/reminders/ics';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface Festival {
   id: string;
@@ -19,6 +20,7 @@ interface Festival {
 }
 
 export default function FestivalsPage() {
+  useCompanionPageContext({ page: 'festivals' });
   const [items, setItems] = useState<Festival[]>([]);
   const [category, setCategory] = useState('all');
 

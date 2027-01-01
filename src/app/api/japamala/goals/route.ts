@@ -11,7 +11,7 @@ const GoalSchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ goal: { daily_malas: 1, preferred_mantra: 'Om Namah Shivaya' }, guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const res = await db.query('SELECT daily_malas, preferred_mantra, updated_at FROM japamala_goals WHERE user_id = $1 LIMIT 1', [user.userId]);
   return NextResponse.json({

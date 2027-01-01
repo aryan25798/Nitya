@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, Check, Compass, Search, ShieldCheck } from 'lucide-react';
 import { idbGetAll } from '@/lib/offline/idb';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface ScriptureItem {
   id: string;
@@ -47,6 +48,7 @@ const JOURNEYS = [
 ];
 
 export default function SacredLibraryPage() {
+  useCompanionPageContext({ page: 'library' });
   const [items, setItems] = useState<ScriptureItem[]>([]);
   const [offlineSlugs, setOfflineSlugs] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);

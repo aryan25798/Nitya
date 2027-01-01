@@ -312,6 +312,32 @@ async function main() {
     );
   }
 
+  // 9. Opt-in synthetic verified devotee for isolated E2E/CI testing only (never runs on live Supabase unless explicitly set)
+  if (process.env.SEED_E2E_USER === 'true') {
+    const e2eEmail = (process.env.E2E_DEVOTEE_EMAIL || 'e2e-verified@nityadham.local').toLowerCase();
+    const e2ePassword = process.env.E2E_DEVOTEE_PASSWORD || 'VerifiedE2E!2027';
+    const e2eHash = hashPassword(e2ePassword);
+    const existing = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [e2eEmail]);
+    if (!existing.rows[0]) {
+      const uid = newId();
+      await db.query(
+        `INSERT INTO users (id, email, password_hash, status, email_verified, auth_provider)
+         VALUES ($1, $2, $3, 'active', TRUE, 'email')`,
+        [uid, e2eEmail, e2eHash]
+      );
+      await db.query(
+        `INSERT INTO user_profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`,
+        [uid, 'E2E Devotee']
+      );
+    } else {
+      await db.query(
+        `UPDATE users SET status = 'active', email_verified = TRUE, password_hash = $2 WHERE email = $1`,
+        [e2eEmail, e2eHash]
+      );
+    }
+    console.log('[db:seed] Seeded opt-in synthetic verified E2E user:', e2eEmail);
+  }
+
   const counts = await db.query<{
     scriptures: string;
     verses: string;

@@ -98,8 +98,8 @@ describe('Integration: MCP Server Registry (6 domains, 31 tools)', () => {
     expect(domains.size).toBe(6);
   });
 
-  it('executes public Scripture, Panchang, and Puja MCP tools via InMemoryTransport', async () => {
-    const actor = { actorType: 'guest' as const, guestSessionId: 'g1', correlationId: newId() };
+  it('executes Scripture, Panchang, and Puja MCP tools for authenticated users via InMemoryTransport', async () => {
+    const actor = { actorType: 'user' as const, userId: testUserId, correlationId: newId() };
     const s = await executeMcpTool({ toolName: 'search_scriptures', arguments: { query: 'Hanuman' }, actor });
     expect(s.ok).toBe(true);
     expect(JSON.stringify(s.data)).toContain('hanuman-chalisa');
@@ -113,14 +113,14 @@ describe('Integration: MCP Server Registry (6 domains, 31 tools)', () => {
     expect(JSON.stringify(pj.data)).toContain('Durva');
   });
 
-  it('denies authenticated tools to guests and allows them to signed-in users', async () => {
-    const guestRes = await executeMcpTool({
+  it('denies MCP tools without an authenticated user or admin identity and allows them for users', async () => {
+    const unauthRes = await executeMcpTool({
       toolName: 'create_playlist',
-      arguments: { name: 'Guest Attempt', collectionType: 'pratah' },
-      actor: { actorType: 'guest', guestSessionId: 'g2', correlationId: newId() },
+      arguments: { name: 'Unauth Attempt', collectionType: 'pratah' },
+      actor: { actorType: 'user', correlationId: newId() },
     });
-    expect(guestRes.ok).toBe(false);
-    expect(guestRes.status).toBe('denied');
+    expect(unauthRes.ok).toBe(false);
+    expect(unauthRes.status).toBe('denied');
 
     const userRes = await executeMcpTool({
       toolName: 'create_playlist',

@@ -17,6 +17,7 @@ jobs:
       PGLITE_DATA_DIR: .local/ci-pgdata
       AI_PROVIDER: none
       ALLOW_INSECURE_COOKIES: 'true'
+      SEED_E2E_USER: 'true'
     steps:
       - uses: actions/checkout@v4
 

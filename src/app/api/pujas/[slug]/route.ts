@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
+import { getUserSession } from '@/lib/security/session';
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
+  const user = await getUserSession();
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const { slug } = await context.params;
   const db = getDb();
   const pRes = await db.query<{ id: string }>(

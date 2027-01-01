@@ -3,14 +3,38 @@ import { z } from 'zod';
 import { getUserSession } from '@/lib/security/session';
 import { newId } from '@/lib/security/password';
 import { checkRateLimitAsync, getClientIp } from '@/lib/security/rate-limit';
-import { ConversationAccessError, DailyQuotaError, runCompanionTurn } from '@/lib/ai/orchestrator';
-import { sanitizeGuestSessionId } from '@/lib/security/sanitize';
+import {
+  ConversationAccessError,
+  DailyQuotaError,
+  runCompanionTurn,
+  UnauthorizedCompanionError,
+} from '@/lib/ai/orchestrator';
+
+const PageContextSchema = z
+  .object({
+    page: z.string().max(40).optional(),
+    scriptureSlug: z.string().max(120).optional(),
+    scriptureTitle: z.string().max(120).optional(),
+    verseNumber: z.number().int().min(1).max(10000).optional(),
+    mantra: z.string().max(120).optional(),
+    beadCount: z.number().int().min(0).max(108).optional(),
+    completedMalas: z.number().int().min(0).max(10000).optional(),
+    panchangDate: z.string().max(20).optional(),
+    panchangCity: z.string().max(80).optional(),
+    tithi: z.string().max(80).optional(),
+    nakshatra: z.string().max(80).optional(),
+    pujaSlug: z.string().max(120).optional(),
+    pujaTitle: z.string().max(120).optional(),
+    selectedCollection: z.string().max(120).optional(),
+  })
+  .optional();
 
 const ChatSchema = z.object({
   conversationId: z.string().uuid().optional(),
   message: z.string().min(1).max(2000),
-  contextScriptureSlug: z.string().optional(),
-  contextVerseNumber: z.number().int().optional(),
+  contextScriptureSlug: z.string().max(120).optional(),
+  contextVerseNumber: z.number().int().min(1).max(10000).optional(),
+  pageContext: PageContextSchema,
   stream: z.boolean().optional(),
 });
 
@@ -21,17 +45,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Rate limit exceeded. Please pause briefly.' }, { status: 429 });
   }
 
+  // Strictly require an authenticated, verified user session
+  const user = await getUserSession();
+  if (!user) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = ChatSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid chat message', details: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid chat message' }, { status: 400 });
   }
 
-  const user = await getUserSession();
   const actor = {
-    actorType: (user ? 'user' : 'guest') as 'user' | 'guest',
-    userId: user?.userId,
-    guestSessionId: sanitizeGuestSessionId(req.headers.get('x-guest-session-id'), `guest_${ip}`),
+    actorType: 'user' as const,
+    userId: user.userId,
     correlationId: newId(),
   };
 
@@ -41,10 +69,12 @@ export async function POST(req: Request) {
       message: parsed.data.message,
       contextScriptureSlug: parsed.data.contextScriptureSlug,
       contextVerseNumber: parsed.data.contextVerseNumber,
+      pageContext: parsed.data.pageContext,
       actor,
       signal: req.signal,
     });
 
+    // Public response NEVER includes raw toolResults, MCP tool names, or internal execution logs!
     if (parsed.data.stream) {
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
@@ -58,10 +88,7 @@ export async function POST(req: Request) {
               `data: ${JSON.stringify({
                 type: 'meta',
                 conversationId: result.conversationId,
-                provider: result.provider,
-                model: result.model,
-                toolResults: result.toolResults,
-                usage: result.usage,
+                references: result.references,
               })}\n\n`
             )
           );
@@ -78,8 +105,16 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      conversationId: result.conversationId,
+      blocked: result.blocked,
+      content: result.content,
+      references: result.references,
+    });
   } catch (err) {
+    if (err instanceof UnauthorizedCompanionError) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     if (err instanceof ConversationAccessError) {
       return NextResponse.json({ error: 'Conversation not found or access denied' }, { status: 403 });
     }
@@ -87,7 +122,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: err.message }, { status: 429 });
     }
     return NextResponse.json(
-      { error: 'AI Companion is temporarily unavailable. Please try again.' },
+      { error: 'The Spiritual Companion is momentarily unavailable. Please try again.' },
       { status: 502 }
     );
   }

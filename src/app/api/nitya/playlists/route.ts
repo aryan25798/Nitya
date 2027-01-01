@@ -21,7 +21,7 @@ const CreatePlaylistSchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ items: [], guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const playlists = await db.query<{
     id: string;

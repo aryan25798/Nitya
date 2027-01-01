@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db/client';
 import { calculatePanchang } from '@/lib/panchang/calculator';
 import PraharHomeStrip from '@/components/user/PraharHomeStrip';
 
-export const revalidate = 300;
+export const dynamic = 'force-dynamic';
 
 export default async function UserHomePage() {
   const today = new Date().toISOString().slice(0, 10);

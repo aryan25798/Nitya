@@ -2,13 +2,23 @@ import { expect, test } from '@playwright/test';
 
 const SUPERADMIN_EMAIL = process.env.SEED_SUPERADMIN_EMAIL || 'admin';
 const SUPERADMIN_PASSWORD = process.env.SEED_SUPERADMIN_PASSWORD || 'admin@123';
+const DEVOTEE_EMAIL = process.env.E2E_DEVOTEE_EMAIL || 'e2e-verified@nityadham.local';
+const DEVOTEE_PASSWORD = process.env.E2E_DEVOTEE_PASSWORD || 'VerifiedE2E!2027';
+
+async function signInVerifiedUser(page: import('@playwright/test').Page) {
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill(DEVOTEE_EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(DEVOTEE_PASSWORD);
+  await page.getByRole('button', { name: /enter nityadham/i }).click();
+  await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
+}
 
 test.describe('User Platform E2E Journeys', () => {
-  test('Guest discovers scripture, reads Hindi meaning, toggles offline, uses Japamala, Panchang, Pujas & Verse Cards', async ({ page, context }) => {
+  test('Verified devotee discovers scripture, reads Hindi meaning, toggles offline, uses Japamala, Panchang, Pujas & Verse Cards', async ({ page, context }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto('/');
+    await signInVerifiedUser(page);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/quiet sanctuary/i);
     // Zero admin links visible to ordinary users
     await expect(page.locator('a[href*="/superadmin"]')).toHaveCount(0);
@@ -54,6 +64,7 @@ test.describe('User Platform E2E Journeys', () => {
   });
 
   test('Responsive viewport check with zero horizontal overflow at 320px and 1440px', async ({ page }) => {
+    await signInVerifiedUser(page);
     for (const vp of [{ width: 320, height: 640 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(vp);
       await page.goto('/');

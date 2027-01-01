@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, LocateFixed, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
 import { CITY_PRESETS } from '@/lib/panchang/cities';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface PanchangData {
   date: string;
@@ -37,6 +38,14 @@ export default function PanchangPage() {
   const [festivals, setFestivals] = useState<Array<{ slug: string; name: string; description: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
+
+  useCompanionPageContext({
+    page: 'panchang',
+    panchangDate: date,
+    panchangCity: city,
+    tithi: data?.tithi,
+    nakshatra: data?.nakshatra,
+  });
 
   useEffect(() => {
     try {

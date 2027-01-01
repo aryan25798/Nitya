@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'nityadham-v2';
-const STATIC_ASSETS = ['/', '/library', '/nitya', '/japamala', '/panchang', '/festivals', '/puja', '/cards', '/manifest.webmanifest', '/icons/diya.svg'];
+const CACHE_VERSION = 'nityadham-v3';
+const STATIC_ASSETS = ['/manifest.webmanifest', '/icons/diya.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,54 +24,34 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // NEVER cache Superadmin portal, private/stateful APIs, auth, AI, MCP, or sync endpoints
+  // Strict auth privacy: NEVER cache HTML navigations, Superadmin, or ANY API endpoint in Cache Storage
   if (
+    req.mode === 'navigate' ||
     url.pathname.startsWith('/superadmin') ||
-    url.pathname.startsWith('/api/admin') ||
-    url.pathname.startsWith('/api/auth') ||
-    url.pathname.startsWith('/api/ai') ||
-    url.pathname.startsWith('/api/mcp') ||
-    url.pathname.startsWith('/api/sync') ||
-    url.pathname.startsWith('/api/nitya') ||
-    url.pathname.startsWith('/api/japamala') ||
-    url.pathname.startsWith('/api/reminders') ||
-    (url.pathname.startsWith('/api/') &&
-      !url.pathname.startsWith('/api/scriptures') &&
-      !url.pathname.startsWith('/api/pujas') &&
-      !url.pathname.startsWith('/api/festivals'))
+    url.pathname.startsWith('/api/')
   ) {
     return;
   }
 
-  // Network-first with cache fallback for pages and public scripture APIs
-  if (url.pathname.startsWith('/api/scriptures') || url.pathname.startsWith('/api/pujas') || url.pathname.startsWith('/api/festivals') || req.mode === 'navigate') {
+  // Only cache static immutable assets
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/manifest.webmanifest'
+  ) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      caches.match(req).then((cached) => {
+        const network = fetch(req)
+          .then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => undefined);
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || network;
+      })
     );
-    return;
   }
-
-  // Stale-while-revalidate for static assets
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
 });

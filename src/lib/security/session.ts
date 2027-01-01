@@ -14,6 +14,9 @@ export interface AuthenticatedUser {
   email: string;
   displayName: string;
   status: string;
+  emailVerified: boolean;
+  authProvider: string;
+  avatarUrl?: string | null;
 }
 
 export interface AuthenticatedAdmin {
@@ -56,8 +59,12 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     email: string;
     display_name: string | null;
     status: string;
+    email_verified: boolean;
+    auth_provider: string;
+    avatar_url: string | null;
   }>(
-    `SELECT s.id AS session_id, u.id AS user_id, u.email, p.display_name, u.status
+    `SELECT s.id AS session_id, u.id AS user_id, u.email, p.display_name, u.status,
+            u.email_verified, u.auth_provider, u.avatar_url
      FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -65,6 +72,7 @@ export async function getUserFromToken(token: string | undefined | null): Promis
        AND s.revoked_at IS NULL
        AND s.expires_at > NOW()
        AND u.status = 'active'
+       AND u.email_verified = TRUE
      LIMIT 1`,
     [sha256(token)]
   );
@@ -76,6 +84,9 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     email: row.email,
     displayName: row.display_name || row.email.split('@')[0] || 'Devotee',
     status: row.status,
+    emailVerified: row.email_verified,
+    authProvider: row.auth_provider || 'email',
+    avatarUrl: row.avatar_url,
   };
 }
 
@@ -88,6 +99,11 @@ export async function revokeUserSession(token: string | undefined | null): Promi
   if (!token) return;
   const db = getDb();
   await db.query('UPDATE user_sessions SET revoked_at = NOW() WHERE token_hash = $1', [sha256(token)]);
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  const db = getDb();
+  await db.query('UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
 }
 
 export async function createAdminSession(

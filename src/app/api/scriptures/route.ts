@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
+import { getUserSession } from '@/lib/security/session';
 
 export async function GET(req: Request) {
+  const user = await getUserSession();
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const { searchParams } = new URL(req.url);
   const category = searchParams.get('category')?.trim();
   const deity = searchParams.get('deity')?.trim();
@@ -67,7 +70,7 @@ export async function GET(req: Request) {
     },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+        'Cache-Control': 'private, no-store',
       },
     }
   );

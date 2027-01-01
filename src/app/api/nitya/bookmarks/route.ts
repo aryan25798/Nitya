@@ -12,7 +12,7 @@ const BookmarkSchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ items: [], guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const res = await db.query(
     `SELECT b.id, b.scripture_slug, b.verse_number, b.note, b.created_at, s.title

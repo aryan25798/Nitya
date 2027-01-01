@@ -7,10 +7,9 @@ export type McpDomain =
   | 'reminder';
 
 export interface ActorContext {
-  actorType: 'guest' | 'user' | 'admin' | 'system';
+  actorType: 'user' | 'admin' | 'system';
   userId?: string;
   adminId?: string;
-  guestSessionId?: string;
   correlationId: string;
 }
 

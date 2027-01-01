@@ -4,7 +4,6 @@ import { getUserSession } from '@/lib/security/session';
 import { newId } from '@/lib/security/password';
 import { ALL_MCP_TOOLS, executeMcpTool } from '@/lib/mcp/host';
 import { checkRateLimitAsync, getClientIp } from '@/lib/security/rate-limit';
-import { sanitizeGuestSessionId } from '@/lib/security/sanitize';
 
 const RpcSchema = z.object({
   jsonrpc: z.literal('2.0').default('2.0'),
@@ -29,6 +28,14 @@ export async function POST(req: Request) {
     );
   }
 
+  const user = await getUserSession();
+  if (!user) {
+    return NextResponse.json(
+      { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Authentication required' } },
+      { status: 401 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = RpcSchema.safeParse(body);
   if (!parsed.success) {
@@ -38,11 +45,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = await getUserSession();
   const actor = {
-    actorType: (user ? 'user' : 'guest') as 'user' | 'guest',
-    userId: user?.userId,
-    guestSessionId: sanitizeGuestSessionId(req.headers.get('x-guest-session-id'), `guest_${ip}`),
+    actorType: 'user' as const,
+    userId: user.userId,
     correlationId: newId(),
   };
 

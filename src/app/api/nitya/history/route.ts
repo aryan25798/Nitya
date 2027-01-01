@@ -11,7 +11,7 @@ const HistorySchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ items: [], guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const res = await db.query(
     `SELECT h.scripture_slug, h.last_verse_number, h.read_count, h.last_read_at, s.title
@@ -25,7 +25,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ ok: true, guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const body = await req.json().catch(() => null);
   const parsed = HistorySchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: 'Invalid history payload' }, { status: 400 });

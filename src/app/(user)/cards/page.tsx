@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Download, Share2 } from 'lucide-react';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 const THEMES = [
   { id: 'parchment', label: 'Warm Parchment', bg: '#FAF6F0', fg: '#1A1512', accent: '#C83E2B', border: '#B99A62' },
@@ -24,6 +25,7 @@ interface VerseOption {
 }
 
 function VerseCardsStudio() {
+  useCompanionPageContext({ page: 'cards' });
   const searchParams = useSearchParams();
   const initialSlug = searchParams.get('slug') || '';
   const initialVerse = Number(searchParams.get('verse') || '1');

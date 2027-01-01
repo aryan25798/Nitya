@@ -4,6 +4,7 @@ import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronLeft, ChevronRight, CheckSquare, Flame, Square, X } from 'lucide-react';
 import { playTempleBell } from '@/lib/audio/chimes';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface PujaDetail {
   slug: string;
@@ -37,6 +38,12 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
   const [devoteeName, setDevoteeName] = useState('');
   const [sankalpaCity, setSankalpaCity] = useState('');
   const [sankalpaWish, setSankalpaWish] = useState('');
+
+  useCompanionPageContext({
+    page: 'puja',
+    pujaSlug: slug,
+    pujaTitle: puja?.title,
+  });
 
   useEffect(() => {
     fetch(`/api/pujas/${slug}`)

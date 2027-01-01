@@ -42,13 +42,28 @@ const ADMIN_ROUTES = [
 
 const ADMIN_ID = process.env.SUPERADMIN_EMAIL || 'admin';
 const ADMIN_PASSWORD = process.env.SUPERADMIN_PASSWORD || 'admin@123';
+const DEVOTEE_EMAIL = process.env.E2E_DEVOTEE_EMAIL || 'e2e-verified@nityadham.local';
+const DEVOTEE_PASSWORD = process.env.E2E_DEVOTEE_PASSWORD || 'VerifiedE2E!2027';
+
+async function signInVerifiedUser(page: import('@playwright/test').Page) {
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill(DEVOTEE_EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(DEVOTEE_PASSWORD);
+  await page.getByRole('button', { name: /enter nityadham/i }).click();
+  await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
+}
 
 test.describe('HTTP Security Boundary & Headers Audit', () => {
   test('enforces CSRF Origin rejection, security headers, auth gates, and UUID validation', async ({ request }) => {
-    // 1. Security headers on public page
-    const homeRes = await request.get('/');
-    expect(homeRes.status()).toBe(200);
-    const h = homeRes.headers();
+    // 0. Unauthenticated / redirects to /login
+    const rootRes = await request.get('/', { maxRedirects: 0 });
+    expect([302, 307, 308]).toContain(rootRes.status());
+    expect(rootRes.headers()['location'] || '').toContain('/login');
+
+    // 1. Security headers on public /login page
+    const loginRes = await request.get('/login');
+    expect(loginRes.status()).toBe(200);
+    const h = loginRes.headers();
     expect(h['x-content-type-options']).toBe('nosniff');
     expect(h['x-frame-options']).toBe('DENY');
     expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
@@ -75,21 +90,43 @@ test.describe('HTTP Security Boundary & Headers Audit', () => {
     const badUuidRes = await request.get('/api/ai/conversations/not-a-uuid');
     expect([400, 401]).toContain(badUuidRes.status());
 
-    // 6. Malformed JSON returns 400 (never 500)
-    const badJsonRes = await request.post('/api/mcp', {
+    // 6. Malformed JSON returns 400 (or 401 when auth-gated first), never 500
+    const badJsonMcpRes = await request.post('/api/mcp', {
       headers: { 'Content-Type': 'application/json' },
       data: '{broken-json',
     });
-    expect(badJsonRes.status()).toBe(400);
+    expect([400, 401]).toContain(badJsonMcpRes.status());
+
+    const badJsonLoginRes = await request.post('/api/auth/login', {
+      headers: { 'Content-Type': 'application/json' },
+      data: '{broken-json',
+    });
+    expect(badJsonLoginRes.status()).toBe(400);
   });
 });
 
 test.describe('11-Viewport Responsiveness Audit — User Platform', () => {
-  test('zero horizontal overflow across all 11 viewports on primary user routes', async ({ page }) => {
+  test('zero horizontal overflow across all 11 viewports on primary user and public auth routes', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
     const overflows: string[] = [];
+    for (const route of ['/login', '/register', '/reset-password']) {
+      await page.goto(route, { waitUntil: 'domcontentloaded' });
+      for (const vp of VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        const metrics = await page.evaluate(() => ({
+          scrollW: document.documentElement.scrollWidth,
+          innerW: window.innerWidth,
+        }));
+        if (metrics.scrollW > metrics.innerW + 1) {
+          overflows.push(`${vp.name} ${route}: scrollWidth=${metrics.scrollW} > innerWidth=${metrics.innerW}`);
+        }
+      }
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signInVerifiedUser(page);
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       // Test full route matrix on key breakpoints (320, 390, 768, 1440) and representative core routes on all 11
@@ -149,6 +186,7 @@ test.describe('11-Viewport Responsiveness Audit — Superadmin Portal', () => {
 test.describe('WCAG 2.2 AA Automated DOM Audit & Keyboard Focus', () => {
   test('verifies landmarks, headings, form labels, accessible names, and image alt text', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
+    await signInVerifiedUser(page);
     const issues: string[] = [];
     for (const route of ['/', '/library', '/japamala', '/panchang', '/companion', '/superadmin/login']) {
       await page.goto(route, { waitUntil: 'domcontentloaded' });
@@ -197,6 +235,7 @@ test.describe('WCAG 2.2 AA Automated DOM Audit & Keyboard Focus', () => {
 
 test.describe('Core Web Vitals & PWA Offline Audit', () => {
   test('measures real FCP/CLS/TTFB and verifies SW cache excludes private admin endpoints', async ({ page }) => {
+    await signInVerifiedUser(page);
     await page.goto('/', { waitUntil: 'load' });
     await page.waitForTimeout(500);
 
@@ -220,7 +259,7 @@ test.describe('Core Web Vitals & PWA Offline Audit', () => {
     expect(swRes.status()).toBe(200);
     const swText = await swRes.text();
     expect(swText).toContain('/superadmin');
-    expect(swText).toContain('/api/admin');
-    expect(swText).toContain('/api/nitya');
+    expect(swText).toContain('/api/');
+    expect(swText).toContain('navigate');
   });
 });

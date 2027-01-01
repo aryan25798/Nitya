@@ -2,15 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, CalendarPlus, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Bell, CalendarPlus, CheckCircle2, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
 import { getStorageEstimate, idbClearAll } from '@/lib/offline/idb';
-import { syncGuestDataToCloud } from '@/lib/offline/sync';
 import { buildDailyPrayerIcs, downloadIcsFile } from '@/lib/reminders/ics';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface UserInfo {
   id: string;
   email: string;
   displayName: string;
+  emailVerified?: boolean;
+  authProvider?: string;
 }
 
 interface Reminder {
@@ -21,11 +24,9 @@ interface Reminder {
 }
 
 export default function SettingsPage() {
+  useCompanionPageContext({ page: 'settings' });
+  const router = useRouter();
   const [user, setUser] = useState<UserInfo | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [storage, setStorage] = useState({ usedBytes: 0, quotaBytes: 0 });
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -36,45 +37,29 @@ export default function SettingsPage() {
   const [showDeleteForm, setShowDeleteForm] = useState(false);
 
   const refresh = async () => {
-    const me = await fetch('/api/auth/me').then((r) => r.json()).catch(() => ({ authenticated: false }));
+    const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (meRes.status === 401) {
+      router.replace('/login?next=/settings');
+      return;
+    }
+    const me = await meRes.json().catch(() => ({ authenticated: false }));
     setUser(me.authenticated ? me.user : null);
     if (me.authenticated) {
-      const rem = await fetch('/api/reminders').then((r) => r.json()).catch(() => ({ items: [] }));
+      const rem = await fetch('/api/reminders', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] }));
       setReminders(rem.items ?? []);
     }
     setStorage(await getStorageEstimate());
   };
 
   useEffect(() => {
-    refresh();
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMessage(null);
-    const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(authMode === 'login' ? { email, password } : { email, password, displayName }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setMessage(data.error || 'Authentication failed');
-      return;
-    }
-    setMessage('Signed in! Merging any offline guest data safely…');
-    await syncGuestDataToCloud().catch(() => undefined);
-    setEmail('');
-    setPassword('');
-    await refresh();
-  };
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    setUser(null);
-    setReminders([]);
-    setMessage('Signed out.');
+    router.replace('/login');
+    router.refresh();
   };
 
   const addReminder = async (e: React.FormEvent) => {
@@ -85,22 +70,23 @@ export default function SettingsPage() {
       body: JSON.stringify({ title: remTitle, timeOfDay: remTime, scriptureSlug: 'hanuman-chalisa' }),
     });
     if (res.ok) {
-      setMessage('Reminder created.');
-      refresh();
+      setMessage('Reminder saved.');
+      void refresh();
     } else {
-      setMessage('Sign in first to save cloud reminders.');
+      const data = await res.json().catch(() => ({}));
+      setMessage(data.error || 'Could not save reminder.');
     }
   };
 
   const deleteReminder = async (id: string) => {
     await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
-    refresh();
+    void refresh();
   };
 
   const clearOffline = async () => {
     await idbClearAll();
-    setMessage('Offline cache cleared.');
-    refresh();
+    setMessage('Local offline cache cleared.');
+    void refresh();
   };
 
   const handleExportData = async () => {
@@ -114,7 +100,7 @@ export default function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nityadham-personal-data.json`;
+    a.download = 'nityadham-personal-data.json';
     a.click();
     URL.revokeObjectURL(url);
     setMessage('Personal data export downloaded (DPDP Act 2023).');
@@ -134,19 +120,15 @@ export default function SettingsPage() {
       return;
     }
     await idbClearAll().catch(() => undefined);
-    setUser(null);
-    setReminders([]);
-    setDeletePassword('');
-    setDeletePhrase('');
-    setShowDeleteForm(false);
-    setMessage('Your account and personal data have been permanently deleted.');
+    router.replace('/login');
+    router.refresh();
   };
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="space-y-1">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Profile & Preferences</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Account, Reminders & Offline Storage</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Profile &amp; Preferences</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Account, Reminders &amp; Storage</h1>
       </div>
 
       {message && (
@@ -155,84 +137,35 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Account Section */}
+      {/* Verified Account Section */}
       <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-4">
         <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
           <User className="w-5 h-5 text-accent-primary" /> Devotee Account
         </h2>
         {user ? (
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+            <div className="space-y-1">
               <p className="font-medium text-text-primary">{user.displayName}</p>
               <p className="text-xs text-text-muted">{user.email}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-700/10 border border-emerald-700/25 text-emerald-800 text-[11px] font-medium">
+                  <CheckCircle2 className="w-3 h-3" /> Verified Email
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-bg-surface border border-border-subtle text-text-secondary text-[11px] capitalize">
+                  {user.authProvider === 'google' ? 'Google Sign-In' : 'Email & Password'}
+                </span>
+              </div>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
           </div>
         ) : (
-          <form onSubmit={handleAuth} className="space-y-3 max-w-md">
-            <div className="flex gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setAuthMode('login')}
-                className={`px-3 py-1 rounded-full ${authMode === 'login' ? 'bg-accent-primary text-parchment' : 'bg-bg-surface border border-border-subtle'}`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthMode('register')}
-                className={`px-3 py-1 rounded-full ${authMode === 'register' ? 'bg-accent-primary text-parchment' : 'bg-bg-surface border border-border-subtle'}`}
-              >
-                Create Account
-              </button>
-            </div>
-            {authMode === 'register' && (
-              <input
-                type="text"
-                placeholder="Display Name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
-              />
-            )}
-            <input
-              type="email"
-              required
-              placeholder="Email address"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="Password (min 8 characters)"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
-            />
-            {authMode === 'register' && (
-              <p className="text-[11px] text-text-muted">
-                By creating an account, you consent to our collection and processing of your account and spiritual routine
-                data (including optional AI Companion queries) as described in our{' '}
-                <Link href="/privacy" className="text-accent-primary underline">Privacy Notice</Link> and{' '}
-                <Link href="/terms" className="text-accent-primary underline">Terms of Service</Link>.
-              </p>
-            )}
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-full bg-accent-primary text-parchment text-sm font-medium"
-            >
-              {authMode === 'login' ? 'Sign In & Sync' : 'Register & Sync'}
-            </button>
-          </form>
+          <p className="text-xs text-text-muted">Loading your verified profile…</p>
         )}
       </section>
 
@@ -246,12 +179,14 @@ export default function SettingsPage() {
             type="text"
             value={remTitle}
             onChange={(e) => setRemTitle(e.target.value)}
+            aria-label="Reminder title"
             className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
           />
           <input
             type="time"
             value={remTime}
             onChange={(e) => setRemTime(e.target.value)}
+            aria-label="Reminder time"
             className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
           />
           <button type="submit" className="px-4 py-2 rounded-lg bg-accent-primary text-parchment text-sm font-medium">
@@ -269,8 +204,15 @@ export default function SettingsPage() {
           <div className="space-y-2">
             {reminders.map((r) => (
               <div key={r.id} className="flex items-center justify-between p-3 rounded-lg bg-bg-surface border border-border-subtle text-sm">
-                <span>{r.title} • <strong>{r.time_of_day}</strong></span>
-                <button type="button" onClick={() => deleteReminder(r.id)} aria-label="Cancel reminder" className="text-text-muted hover:text-accent-primary">
+                <span>
+                  {r.title} • <strong>{r.time_of_day}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => deleteReminder(r.id)}
+                  aria-label="Cancel reminder"
+                  className="text-text-muted hover:text-accent-primary"
+                >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -282,7 +224,7 @@ export default function SettingsPage() {
       {/* Offline Storage */}
       <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-3">
         <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
-          <Database className="w-5 h-5 text-accent-sandalwood" /> Offline IndexedDB Storage
+          <Database className="w-5 h-5 text-accent-sandalwood" /> Local Browser Storage
         </h2>
         <p className="text-xs text-text-secondary">
           Estimated browser usage: {(storage.usedBytes / 1024).toFixed(1)} KB
@@ -293,7 +235,7 @@ export default function SettingsPage() {
           onClick={clearOffline}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary"
         >
-          <Trash2 className="w-3.5 h-3.5" /> Clear Local Offline Cache
+          <Trash2 className="w-3.5 h-3.5" /> Clear Local Cache
         </button>
       </section>
 
@@ -307,57 +249,53 @@ export default function SettingsPage() {
           <Link href="/privacy" className="text-accent-primary underline">Privacy Notice</Link> and{' '}
           <Link href="/terms" className="text-accent-primary underline">Terms of Service</Link>.
         </p>
-        {user ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handleExportData}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary"
-              >
-                <Download className="w-3.5 h-3.5" /> Download My Personal Data (JSON)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDeleteForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-400/50 text-red-700 bg-bg-surface text-xs hover:bg-red-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Delete My Account &amp; Data
-              </button>
-            </div>
-            {showDeleteForm && (
-              <form onSubmit={handleDeleteAccount} className="space-y-3 max-w-md p-4 rounded-xl border border-red-300 bg-bg-surface">
-                <p className="text-xs text-text-secondary">
-                  This permanently erases your account, routines, bookmarks, Japamala history, and AI conversations.
-                </p>
-                <input
-                  type="password"
-                  required
-                  placeholder="Confirm your current password"
-                  value={deletePassword}
-                  onChange={(e) => setDeletePassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Type DELETE MY ACCOUNT"
-                  value={deletePhrase}
-                  onChange={(e) => setDeletePhrase(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-full bg-red-700 text-white text-xs font-medium hover:bg-red-800"
-                >
-                  Permanently Delete Account
-                </button>
-              </form>
-            )}
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleExportData}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary"
+            >
+              <Download className="w-3.5 h-3.5" /> Download My Personal Data (JSON)
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDeleteForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-400/50 text-red-700 bg-bg-surface text-xs hover:bg-red-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Delete My Account &amp; Data
+            </button>
           </div>
-        ) : (
-          <p className="text-xs text-text-muted">Sign in above to export or permanently delete cloud account data.</p>
-        )}
+          {showDeleteForm && (
+            <form onSubmit={handleDeleteAccount} className="space-y-3 max-w-md p-4 rounded-xl border border-red-300 bg-bg-surface">
+              <p className="text-xs text-text-secondary">
+                This permanently erases your account, routines, bookmarks, Japamala history, and AI conversations.
+              </p>
+              <input
+                type="password"
+                required
+                placeholder="Confirm your current password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
+              />
+              <input
+                type="text"
+                required
+                placeholder="Type DELETE MY ACCOUNT"
+                value={deletePhrase}
+                onChange={(e) => setDeletePhrase(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-full bg-red-700 text-white text-xs font-medium hover:bg-red-800"
+              >
+                Permanently Delete Account
+              </button>
+            </form>
+          )}
+        </div>
       </section>
     </div>
   );

@@ -1,7 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifyCsrfOrigin } from '@/lib/security/csrf';
 
+const USER_SESSION_COOKIE = 'nd_user_session';
 const ADMIN_SESSION_COOKIE = 'nd_admin_session';
+
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/register',
+  '/verify-email',
+  '/reset-password',
+  '/privacy',
+  '/terms',
+  '/manifest.webmanifest',
+  '/sw.js',
+]);
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -9,13 +21,13 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com",
+  "connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com",
   "media-src 'self' blob: https:",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://accounts.google.com",
 ].join('; ');
 
 function applySecurityHeaders(response: NextResponse, pathname: string): NextResponse {
@@ -30,8 +42,18 @@ function applySecurityHeaders(response: NextResponse, pathname: string): NextRes
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
-  // Never allow browser/proxy caching of Superadmin, Admin API, or Auth responses
-  if (pathname.startsWith('/superadmin') || pathname.startsWith('/api/admin') || pathname.startsWith('/api/auth')) {
+  // Never allow browser/proxy caching of Superadmin, auth, or authenticated API responses
+  if (
+    pathname.startsWith('/superadmin') ||
+    pathname.startsWith('/api/admin') ||
+    pathname.startsWith('/api/auth') ||
+    pathname.startsWith('/api/ai') ||
+    pathname.startsWith('/api/mcp') ||
+    pathname.startsWith('/api/nitya') ||
+    pathname.startsWith('/api/japamala') ||
+    pathname.startsWith('/api/reminders') ||
+    pathname.startsWith('/api/sync')
+  ) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   }
 
@@ -52,14 +74,36 @@ export function middleware(request: NextRequest) {
     );
   }
 
-  // Lightweight edge gate for /superadmin protected pages (real DB RBAC validation runs server-side in layout & APIs)
-  if (pathname.startsWith('/superadmin') && pathname !== '/superadmin/login') {
-    const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-    if (!token) {
-      const loginUrl = new URL('/superadmin/login', request.url);
-      loginUrl.searchParams.set('next', pathname);
-      return applySecurityHeaders(NextResponse.redirect(loginUrl), pathname);
+  // Separate edge gate for /superadmin protected pages (real DB RBAC runs server-side)
+  if (pathname.startsWith('/superadmin')) {
+    if (pathname !== '/superadmin/login') {
+      const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+      if (!token) {
+        const loginUrl = new URL('/superadmin/login', request.url);
+        loginUrl.searchParams.set('next', pathname);
+        return applySecurityHeaders(NextResponse.redirect(loginUrl), pathname);
+      }
     }
+    return applySecurityHeaders(NextResponse.next(), pathname);
+  }
+
+  // API routes enforce their own server-side auth & return JSON 401
+  if (pathname.startsWith('/api/')) {
+    return applySecurityHeaders(NextResponse.next(), pathname);
+  }
+
+  // Public auth & legal pages
+  if (PUBLIC_PATHS.has(pathname)) {
+    return applySecurityHeaders(NextResponse.next(), pathname);
+  }
+
+  // STRICT AUTH GATE: Every user platform page requires an active session cookie
+  // (Real DB verification + email_verified=TRUE check runs in (user)/layout.tsx!)
+  const userToken = request.cookies.get(USER_SESSION_COOKIE)?.value;
+  if (!userToken) {
+    const loginUrl = new URL('/login', request.url);
+    if (pathname !== '/') loginUrl.searchParams.set('next', pathname);
+    return applySecurityHeaders(NextResponse.redirect(loginUrl), pathname);
   }
 
   return applySecurityHeaders(NextResponse.next(), pathname);

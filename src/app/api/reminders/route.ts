@@ -14,7 +14,7 @@ const ReminderSchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ items: [], guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const res = await db.query(
     `SELECT id, title, scripture_slug, time_of_day, days_of_week, timezone, status, last_delivery_status, created_at

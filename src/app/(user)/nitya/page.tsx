@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { idbDelete, idbGetAll, idbPut } from '@/lib/offline/idb';
 import { syncGuestDataToCloud } from '@/lib/offline/sync';
+import { useCompanionPageContext } from '@/components/user/CompanionContext';
 
 interface RoutineStep {
   title: string;
@@ -65,6 +66,7 @@ const DEFAULT_COLLECTIONS = [
 const SANKALPA_KEY = 'nd_sankalpas';
 
 export default function MyNityaPage() {
+  useCompanionPageContext({ page: 'nitya' });
   const [tab, setTab] = useState<'sadhana' | 'collections'>('sadhana');
   const [routines, setRoutines] = useState<LocalRoutine[]>([]);
   const [bookmarks, setBookmarks] = useState<LocalBookmark[]>([]);
@@ -90,7 +92,7 @@ export default function MyNityaPage() {
 
     try {
       const cloudR = await fetch('/api/nitya/routines').then((r) => (r.ok ? r.json() : null));
-      if (cloudR && !cloudR.guest && Array.isArray(cloudR.items)) {
+      if (cloudR && Array.isArray(cloudR.items)) {
         for (const cr of cloudR.items as Array<{
           id: string;
           name: string;

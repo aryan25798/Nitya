@@ -15,7 +15,7 @@ const SessionSchema = z.object({
 
 export async function GET() {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ items: [], guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const db = getDb();
   const res = await db.query(
     `SELECT id, client_session_id, mantra_name, bead_count, completed_malas, duration_seconds, session_date, updated_at
@@ -27,7 +27,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const user = await getUserSession();
-  if (!user) return NextResponse.json({ ok: true, guest: true });
+  if (!user) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   const body = await req.json().catch(() => null);
   const parsed = SessionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: 'Invalid session payload' }, { status: 400 });
