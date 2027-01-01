@@ -1,0 +1,356 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Bell, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
+import { getStorageEstimate, idbClearAll } from '@/lib/offline/idb';
+import { syncGuestDataToCloud } from '@/lib/offline/sync';
+
+interface UserInfo {
+  id: string;
+  email: string;
+  displayName: string;
+}
+
+interface Reminder {
+  id: string;
+  title: string;
+  time_of_day: string;
+  status: string;
+}
+
+export default function SettingsPage() {
+  const [user, setUser] = useState<UserInfo | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [storage, setStorage] = useState({ usedBytes: 0, quotaBytes: 0 });
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [remTitle, setRemTitle] = useState('Morning Hanuman Chalisa');
+  const [remTime, setRemTime] = useState('07:00');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletePhrase, setDeletePhrase] = useState('');
+  const [showDeleteForm, setShowDeleteForm] = useState(false);
+
+  const refresh = async () => {
+    const me = await fetch('/api/auth/me').then((r) => r.json()).catch(() => ({ authenticated: false }));
+    setUser(me.authenticated ? me.user : null);
+    if (me.authenticated) {
+      const rem = await fetch('/api/reminders').then((r) => r.json()).catch(() => ({ items: [] }));
+      setReminders(rem.items ?? []);
+    }
+    setStorage(await getStorageEstimate());
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(authMode === 'login' ? { email, password } : { email, password, displayName }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMessage(data.error || 'Authentication failed');
+      return;
+    }
+    setMessage('Signed in! Merging any offline guest data safely…');
+    await syncGuestDataToCloud().catch(() => undefined);
+    setEmail('');
+    setPassword('');
+    await refresh();
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+    setReminders([]);
+    setMessage('Signed out.');
+  };
+
+  const addReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/reminders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: remTitle, timeOfDay: remTime, scriptureSlug: 'hanuman-chalisa' }),
+    });
+    if (res.ok) {
+      setMessage('Reminder created.');
+      refresh();
+    } else {
+      setMessage('Sign in first to save cloud reminders.');
+    }
+  };
+
+  const deleteReminder = async (id: string) => {
+    await fetch(`/api/reminders/${id}`, { method: 'DELETE' });
+    refresh();
+  };
+
+  const clearOffline = async () => {
+    await idbClearAll();
+    setMessage('Offline cache cleared.');
+    refresh();
+  };
+
+  const handleExportData = async () => {
+    setMessage(null);
+    const res = await fetch('/api/auth/export');
+    if (!res.ok) {
+      setMessage('Could not export personal data. Please sign in again.');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nityadham-personal-data.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setMessage('Personal data export downloaded (DPDP Act 2023).');
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    const res = await fetch('/api/auth/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: deletePassword, confirmPhrase: deletePhrase }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMessage(data.error || 'Account deletion failed.');
+      return;
+    }
+    await idbClearAll().catch(() => undefined);
+    setUser(null);
+    setReminders([]);
+    setDeletePassword('');
+    setDeletePhrase('');
+    setShowDeleteForm(false);
+    setMessage('Your account and personal data have been permanently deleted.');
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="space-y-1">
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Profile & Preferences</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Account, Reminders & Offline Storage</h1>
+      </div>
+
+      {message && (
+        <div role="status" className="rounded-xl border border-accent-gold/50 bg-bg-surface px-4 py-3 text-xs">
+          {message}
+        </div>
+      )}
+
+      {/* Account Section */}
+      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-4">
+        <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
+          <User className="w-5 h-5 text-accent-primary" /> Devotee Account
+        </h2>
+        {user ? (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-medium text-text-primary">{user.displayName}</p>
+              <p className="text-xs text-text-muted">{user.email}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleAuth} className="space-y-3 max-w-md">
+            <div className="flex gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className={`px-3 py-1 rounded-full ${authMode === 'login' ? 'bg-accent-primary text-parchment' : 'bg-bg-surface border border-border-subtle'}`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode('register')}
+                className={`px-3 py-1 rounded-full ${authMode === 'register' ? 'bg-accent-primary text-parchment' : 'bg-bg-surface border border-border-subtle'}`}
+              >
+                Create Account
+              </button>
+            </div>
+            {authMode === 'register' && (
+              <input
+                type="text"
+                placeholder="Display Name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
+              />
+            )}
+            <input
+              type="email"
+              required
+              placeholder="Email address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
+            />
+            <input
+              type="password"
+              required
+              minLength={8}
+              placeholder="Password (min 8 characters)"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
+            />
+            {authMode === 'register' && (
+              <p className="text-[11px] text-text-muted">
+                By creating an account, you consent to our collection and processing of your account and spiritual routine
+                data (including optional AI Companion queries) as described in our{' '}
+                <Link href="/privacy" className="text-accent-primary underline">Privacy Notice</Link> and{' '}
+                <Link href="/terms" className="text-accent-primary underline">Terms of Service</Link>.
+              </p>
+            )}
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-full bg-accent-primary text-parchment text-sm font-medium"
+            >
+              {authMode === 'login' ? 'Sign In & Sync' : 'Register & Sync'}
+            </button>
+          </form>
+        )}
+      </section>
+
+      {/* Reminders */}
+      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-4">
+        <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
+          <Bell className="w-5 h-5 text-accent-gold" /> Daily Prayer Reminders
+        </h2>
+        <form onSubmit={addReminder} className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={remTitle}
+            onChange={(e) => setRemTitle(e.target.value)}
+            className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
+          />
+          <input
+            type="time"
+            value={remTime}
+            onChange={(e) => setRemTime(e.target.value)}
+            className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm"
+          />
+          <button type="submit" className="px-4 py-2 rounded-lg bg-accent-primary text-parchment text-sm font-medium">
+            Save
+          </button>
+        </form>
+        {reminders.length > 0 && (
+          <div className="space-y-2">
+            {reminders.map((r) => (
+              <div key={r.id} className="flex items-center justify-between p-3 rounded-lg bg-bg-surface border border-border-subtle text-sm">
+                <span>{r.title} • <strong>{r.time_of_day}</strong></span>
+                <button type="button" onClick={() => deleteReminder(r.id)} aria-label="Cancel reminder" className="text-text-muted hover:text-accent-primary">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Offline Storage */}
+      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-3">
+        <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
+          <Database className="w-5 h-5 text-accent-sandalwood" /> Offline IndexedDB Storage
+        </h2>
+        <p className="text-xs text-text-secondary">
+          Estimated browser usage: {(storage.usedBytes / 1024).toFixed(1)} KB
+          {storage.quotaBytes ? ` of ${(storage.quotaBytes / (1024 * 1024)).toFixed(0)} MB` : ''}.
+        </p>
+        <button
+          type="button"
+          onClick={clearOffline}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary"
+        >
+          <Trash2 className="w-3.5 h-3.5" /> Clear Local Offline Cache
+        </button>
+      </section>
+
+      {/* Privacy & Data Principal Rights (India DPDP Act 2023) */}
+      <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 space-y-4">
+        <h2 className="font-display text-2xl font-semibold flex items-center gap-2">
+          <Shield className="w-5 h-5 text-accent-primary" /> Privacy &amp; Data Rights (DPDP Act 2023)
+        </h2>
+        <p className="text-xs text-text-secondary">
+          Review how NityaDham protects your data in our{' '}
+          <Link href="/privacy" className="text-accent-primary underline">Privacy Notice</Link> and{' '}
+          <Link href="/terms" className="text-accent-primary underline">Terms of Service</Link>.
+        </p>
+        {user ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleExportData}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-primary"
+              >
+                <Download className="w-3.5 h-3.5" /> Download My Personal Data (JSON)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-400/50 text-red-700 bg-bg-surface text-xs hover:bg-red-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete My Account &amp; Data
+              </button>
+            </div>
+            {showDeleteForm && (
+              <form onSubmit={handleDeleteAccount} className="space-y-3 max-w-md p-4 rounded-xl border border-red-300 bg-bg-surface">
+                <p className="text-xs text-text-secondary">
+                  This permanently erases your account, routines, bookmarks, Japamala history, and AI conversations.
+                </p>
+                <input
+                  type="password"
+                  required
+                  placeholder="Confirm your current password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="Type DELETE MY ACCOUNT"
+                  value={deletePhrase}
+                  onChange={(e) => setDeletePhrase(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-bg-elevated text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-full bg-red-700 text-white text-xs font-medium hover:bg-red-800"
+                >
+                  Permanently Delete Account
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-text-muted">Sign in above to export or permanently delete cloud account data.</p>
+        )}
+      </section>
+    </div>
+  );
+}

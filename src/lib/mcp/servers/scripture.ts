@@ -1,0 +1,238 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { getDb } from '@/lib/db/client';
+import type { McpToolMetadata } from '../types';
+
+export const SCRIPTURE_TOOLS_META: McpToolMetadata[] = [
+  {
+    name: 'search_scriptures',
+    domain: 'scripture',
+    description: 'Search published verified scriptures by keyword, category, deity, or language.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search keyword (e.g. Hanuman Chalisa, Shiva, Ekadashi)' },
+        category: { type: 'string', description: 'Category filter (chalisa, stotram, mantra, aarti, bhagavad_gita, upanishads, suktam)' },
+        deity: { type: 'string', description: 'Deity filter (e.g. Shiva, Hanuman, Ganesha, Krishna, Lakshmi)' },
+      },
+    },
+  },
+  {
+    name: 'get_scripture',
+    domain: 'scripture',
+    description: 'Get verified scripture details and summary by slug.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string', description: 'Scripture slug (e.g. hanuman-chalisa)' } },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'get_verses',
+    domain: 'scripture',
+    description: 'Retrieve original verses for a verified scripture.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string' },
+        verseNumber: { type: 'number', description: 'Optional specific verse number' },
+      },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'get_translations',
+    domain: 'scripture',
+    description: 'Get verified word-by-word and full translations for a scripture.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string' },
+        languageCode: { type: 'string', description: 'Language code (en, hi)' },
+        verseNumber: { type: 'number' },
+      },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'get_transliteration',
+    domain: 'scripture',
+    description: 'Get verified IAST transliteration for a scripture.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string' },
+        verseNumber: { type: 'number' },
+      },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'get_source_information',
+    domain: 'scripture',
+    description: 'Get scholarly source attribution, author lineage, and copyright/license info for a scripture.',
+    requiresAuth: false,
+    isMutating: false,
+    jsonSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string' } },
+      required: ['slug'],
+    },
+  },
+];
+
+function ok(data: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
+}
+
+export function createScriptureMcpServer(): McpServer {
+  const server = new McpServer({ name: 'nityadham-scripture-mcp', version: '1.0.0' });
+
+  server.tool(
+    'search_scriptures',
+    'Search published verified scriptures by keyword, category, or deity.',
+    { query: z.string().optional(), category: z.string().optional(), deity: z.string().optional() },
+    async ({ query, category, deity }) => {
+      const db = getDb();
+      const conds = [`publication_status = 'published'`];
+      const params: unknown[] = [];
+      if (category) {
+        params.push(category);
+        conds.push(`category = $${params.length}`);
+      }
+      if (deity) {
+        params.push(`%${deity}%`);
+        conds.push(`deity ILIKE $${params.length}`);
+      }
+      if (query) {
+        params.push(`%${query}%`);
+        conds.push(`(title ILIKE $${params.length} OR subtitle ILIKE $${params.length} OR summary ILIKE $${params.length} OR deity ILIKE $${params.length})`);
+      }
+      const res = await db.query(
+        `SELECT slug, title, subtitle, category, deity, original_language, duration_minutes, verification_status
+         FROM scriptures WHERE ${conds.join(' AND ')} ORDER BY is_featured DESC, title ASC LIMIT 12`,
+        params
+      );
+      return ok({ items: res.rows });
+    }
+  );
+
+  server.tool(
+    'get_scripture',
+    'Get verified scripture details by slug.',
+    { slug: z.string().min(1) },
+    async ({ slug }) => {
+      const db = getDb();
+      const res = await db.query(
+        `SELECT s.slug, s.title, s.subtitle, s.category, s.deity, s.original_language, s.primary_script,
+                s.summary, s.verification_status, s.copyright_info, s.duration_minutes, c.name AS source_name
+         FROM scriptures s LEFT JOIN content_sources c ON c.id = s.source_id
+         WHERE s.slug = $1 AND s.publication_status = 'published' LIMIT 1`,
+        [slug]
+      );
+      return ok(res.rows[0] ?? { error: 'Scripture not found' });
+    }
+  );
+
+  server.tool(
+    'get_verses',
+    'Retrieve original verses for a verified scripture.',
+    { slug: z.string().min(1), verseNumber: z.number().int().optional() },
+    async ({ slug, verseNumber }) => {
+      const db = getDb();
+      const params: unknown[] = [slug];
+      let extra = '';
+      if (verseNumber !== undefined) {
+        params.push(verseNumber);
+        extra = `AND v.verse_number = $2`;
+      }
+      const res = await db.query(
+        `SELECT v.verse_number, v.section_title, v.original_text, v.meter, v.provenance
+         FROM scripture_verses v JOIN scriptures s ON s.id = v.scripture_id
+         WHERE s.slug = $1 AND s.publication_status = 'published' ${extra}
+         ORDER BY v.verse_number ASC`,
+        params
+      );
+      return ok({ slug, verses: res.rows });
+    }
+  );
+
+  server.tool(
+    'get_translations',
+    'Get verified translations and word meanings for a scripture.',
+    { slug: z.string().min(1), languageCode: z.string().default('en'), verseNumber: z.number().int().optional() },
+    async ({ slug, languageCode, verseNumber }) => {
+      const db = getDb();
+      const params: unknown[] = [slug, languageCode];
+      let extra = '';
+      if (verseNumber !== undefined) {
+        params.push(verseNumber);
+        extra = `AND v.verse_number = $3`;
+      }
+      const res = await db.query(
+        `SELECT v.verse_number, t.language_code, t.word_by_word, t.full_meaning, t.explanation, t.provenance
+         FROM translations t
+         JOIN scripture_verses v ON v.id = t.verse_id
+         JOIN scriptures s ON s.id = v.scripture_id
+         WHERE s.slug = $1 AND t.language_code = $2 AND s.publication_status = 'published' ${extra}
+         ORDER BY v.verse_number ASC`,
+        params
+      );
+      return ok({ slug, languageCode, translations: res.rows });
+    }
+  );
+
+  server.tool(
+    'get_transliteration',
+    'Get verified IAST transliteration for a scripture.',
+    { slug: z.string().min(1), verseNumber: z.number().int().optional() },
+    async ({ slug, verseNumber }) => {
+      const db = getDb();
+      const params: unknown[] = [slug];
+      let extra = '';
+      if (verseNumber !== undefined) {
+        params.push(verseNumber);
+        extra = `AND v.verse_number = $2`;
+      }
+      const res = await db.query(
+        `SELECT v.verse_number, tl.script_code, tl.transliterated_text, tl.standard, tl.is_verified
+         FROM transliterations tl
+         JOIN scripture_verses v ON v.id = tl.verse_id
+         JOIN scriptures s ON s.id = v.scripture_id
+         WHERE s.slug = $1 AND s.publication_status = 'published' ${extra}
+         ORDER BY v.verse_number ASC`,
+        params
+      );
+      return ok({ slug, transliterations: res.rows });
+    }
+  );
+
+  server.tool(
+    'get_source_information',
+    'Get source attribution and copyright metadata for a scripture.',
+    { slug: z.string().min(1) },
+    async ({ slug }) => {
+      const db = getDb();
+      const res = await db.query(
+        `SELECT s.slug, s.title, s.copyright_info, s.verification_status,
+                c.name AS source_name, c.author_or_lineage, c.license_type, c.verified_by_scholar
+         FROM scriptures s LEFT JOIN content_sources c ON c.id = s.source_id
+         WHERE s.slug = $1 AND s.publication_status = 'published' LIMIT 1`,
+        [slug]
+      );
+      return ok(res.rows[0] ?? { error: 'Scripture not found' });
+    }
+  );
+
+  return server;
+}

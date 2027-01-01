@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='day'] {
+  --bg-page: #faf6f0;
+  --bg-surface: #f5efe6;
+  --bg-elevated: #fffcf7;
+  --text-primary: #1a1512;
+  --text-secondary: #4e4238;
+  --text-muted: #7a6b5d;
+  --border-subtle: #e3d6c4;
+  --border-strong: #c8b69b;
+  --accent-primary: #c83e2b;
+  --accent-primary-hover: #a83020;
+  --accent-gold: #d99b26;
+  --accent-saffron: #e86a17;
+  --accent-sandalwood: #b99a62;
+  --badge-bg: #efe5d4;
+  --badge-text: #5d4321;
+}
+
+[data-theme='evening'] {
+  --bg-page: #1a1512;
+  --bg-surface: #231c17;
+  --bg-elevated: #2c231c;
+  --text-primary: #f5efe6;
+  --text-secondary: #d7c9b6;
+  --text-muted: #a69581;
+  --border-subtle: #3d3127;
+  --border-strong: #574636;
+  --accent-primary: #e86a17;
+  --accent-primary-hover: #f07b2e;
+  --accent-gold: #d99b26;
+  --accent-saffron: #e86a17;
+  --accent-sandalwood: #b99a62;
+  --badge-bg: #362a1e;
+  --badge-text: #e6c687;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+/* Subtle handmade parchment grain without noisy gradients */
+.pooja-paper-bg {
+  background-color: var(--bg-page);
+  background-image: radial-gradient(rgba(185, 154, 98, 0.08) 0.7px, transparent 0.7px);
+  background-size: 22px 22px;
+}
+
+.devanagari-text {
+  font-family: var(--font-noto-devanagari), var(--font-tiro-devanagari), serif;
+  line-height: 1.9;
+}
+
+.ornamental-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--accent-sandalwood);
+}
+
+.ornamental-divider::before,
+.ornamental-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* Focus visibility for WCAG keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

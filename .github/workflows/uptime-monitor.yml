@@ -1,0 +1,36 @@
+name: Production Uptime Monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *' # Every 15 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  healthcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe /api/health
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          ERROR_ALERT_WEBHOOK_URL: ${{ secrets.ERROR_ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$PRODUCTION_URL" ]; then
+            echo "Skipping uptime probe: set repository variable PRODUCTION_URL (e.g. https://nityadham.in)."
+            exit 0
+          fi
+          TARGET="${PRODUCTION_URL%/}/api/health"
+          BODY=$(curl -sS -w "\n%{http_code}" --max-time 10 "$TARGET" || echo -e "\n000")
+          CODE=$(echo "$BODY" | tail -n1)
+          echo "Health endpoint status: HTTP $CODE"
+          if [ "$CODE" != "200" ] || ! echo "$BODY" | grep -q '"status":"healthy"'; then
+            echo "ALERT: Health check failed for $TARGET"
+            if [ -n "$ERROR_ALERT_WEBHOOK_URL" ]; then
+              curl -sS -X POST -H "Content-Type: application/json" \
+                -d "{\"text\":\"[NityaDham Uptime Alert] $TARGET returned HTTP $CODE\"}" \
+                "$ERROR_ALERT_WEBHOOK_URL" || true
+            fi
+            exit 1
+          fi

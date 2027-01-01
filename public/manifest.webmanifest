@@ -1,0 +1,17 @@
+{
+  "name": "NityaDham — Digital Pooja Ghar",
+  "short_name": "NityaDham",
+  "description": "Verified scriptures, daily Nitya routines, Japamala, Panchang, Guided Pujas, and Spiritual Companion",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#C83E2B",
+  "icons": [
+    {
+      "src": "/icons/diya.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

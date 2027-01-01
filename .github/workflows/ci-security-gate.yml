@@ -1,0 +1,67 @@
+name: CI Security & Regression Gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: pglite
+      PGLITE_DATA_DIR: .local/ci-pgdata
+      AI_PROVIDER: none
+      ALLOW_INSECURE_COOKIES: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Secret scan
+        run: |
+          if grep -rnE "sk-[a-zA-Z0-9_-]{20,}|AIza[0-9A-Za-z_-]{25,}|postgresql://[^:]+:[^@]+@" src/ public/ supabase/ scripts/ docs/ AUDIT_REPOSITORY_OVERVIEW.md; then
+            echo "ERROR: Potential hardcoded secret detected!"
+            exit 1
+          fi
+
+      - name: Dependency audit (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Unit & Integration tests (isolated PGlite)
+        run: npm run test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrate & seed isolated CI DB
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Playwright E2E, Responsive (11 viewports), A11y & Security boundaries
+        run: |
+          node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 npx playwright test --reporter=list
