@@ -3,12 +3,24 @@ import { getDb } from '@/lib/db/client';
 import { requireAdmin } from '@/lib/security/rbac';
 import { resolveAIProviders } from '@/lib/ai/router';
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __nityadhamDashCache: Map<string, { expiresAt: number; payload: unknown }> | undefined;
+}
+
 export async function GET(req: Request) {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(req.url);
   const range = searchParams.get('range') || '30d';
+  const fresh = searchParams.get('fresh') === '1';
+
+  if (!globalThis.__nityadhamDashCache) globalThis.__nityadhamDashCache = new Map();
+  const cached = globalThis.__nityadhamDashCache.get(range);
+  if (!fresh && cached && cached.expiresAt > Date.now()) {
+    return NextResponse.json(cached.payload);
+  }
   const days = range === '7d' ? 7 : range === '90d' ? 90 : range === 'all' ? 3650 : 30;
   const sinceIso = new Date(Date.now() - days * 86400_000).toISOString();
 
@@ -58,7 +70,7 @@ export async function GET(req: Request) {
 
   const ai = await resolveAIProviders();
 
-  return NextResponse.json({
+  const payload = {
     range,
     metrics: stats.rows[0],
     health: {
@@ -69,5 +81,8 @@ export async function GET(req: Request) {
     },
     recentActivity: recentAudit.rows,
     generatedAt: new Date().toISOString(),
-  });
+  };
+
+  globalThis.__nityadhamDashCache.set(range, { expiresAt: Date.now() + 60_000, payload });
+  return NextResponse.json(payload);
 }

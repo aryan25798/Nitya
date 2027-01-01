@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Pause, Play, RefreshCw, RotateCcw, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Pause, Play, RefreshCw, RotateCcw, Upload, XCircle } from 'lucide-react';
 
 interface JobRow {
   id: string;
@@ -26,7 +26,8 @@ shiva-panchakshara,Shiva Panchakshara Stotram,stotram,Shiva,Sanskrit,Composed by
 export default function AdminBulkPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [csvContent, setCsvContent] = useState(SAMPLE_CSV);
-  const [importFormat, setImportFormat] = useState<'csv' | 'json'>('csv');
+  const [importFormat, setImportFormat] = useState<'csv' | 'json' | 'xlsx'>('csv');
+  const [exportEntity, setExportEntity] = useState<'scriptures' | 'users' | 'festivals' | 'puja_guides' | 'playlists' | 'routines'>('scriptures');
   const [validation, setValidation] = useState<{
     totalRows: number;
     validRows: unknown[];
@@ -46,6 +47,31 @@ export default function AdminBulkPage() {
   useEffect(() => {
     loadJobs();
   }, [loadJobs]);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const reader = new FileReader();
+    if (ext === 'xlsx') {
+      setImportFormat('xlsx');
+      reader.onload = () => {
+        const bytes = new Uint8Array(reader.result as ArrayBuffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+        setCsvContent(btoa(binary));
+        setMsg(`Loaded XLSX file: ${file.name} (${bytes.length} bytes). Click Dry-Run Validate.`);
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      setImportFormat(ext === 'json' ? 'json' : 'csv');
+      reader.onload = () => {
+        setCsvContent(String(reader.result || ''));
+        setMsg(`Loaded file: ${file.name}. Click Dry-Run Validate.`);
+      };
+      reader.readAsText(file);
+    }
+  };
 
   const validateImport = async () => {
     setMsg(null);
@@ -79,13 +105,13 @@ export default function AdminBulkPage() {
     loadJobs();
   };
 
-  const createExport = async (format: 'csv' | 'json') => {
+  const createExport = async (format: 'csv' | 'json' | 'xlsx') => {
     const res = await fetch('/api/admin/bulk/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         operationType: 'bulk_export',
-        targetEntity: 'scriptures',
+        targetEntity: exportEntity,
         selectionSpec: { mode: 'filter', filters: {} },
         exportFormat: format,
         runImmediately: true,
@@ -93,14 +119,14 @@ export default function AdminBulkPage() {
     });
     const data = await res.json();
     if (res.ok) {
-      setMsg(`Export ready (${format.toUpperCase()}). Click Download on the job row below.`);
+      setMsg(`${exportEntity} export ready (${format.toUpperCase()}). Click Download on the job row below.`);
       loadJobs();
     } else {
       setMsg(data.error || 'Export failed');
     }
   };
 
-  const jobAction = async (id: string, action: 'pause' | 'resume' | 'cancel' | 'retry_failures') => {
+  const jobAction = async (id: string, action: 'pause' | 'resume' | 'cancel' | 'retry_failures' | 'approve') => {
     const res = await fetch(`/api/admin/bulk/jobs/${id}/action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -115,17 +141,33 @@ export default function AdminBulkPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Bulk CRUD Engine & Import/Export</h1>
+          <h1 className="text-2xl font-semibold text-white">Bulk CRUD Engine &amp; Import/Export</h1>
           <p className="text-xs text-slate-400">
-            Chunked processing, dry-run validation, checkpointing, pause/resume/cancel, and independent failure retries.
+            CSV / JSON / XLSX support, dry-run validation, checkpointing, dual-approval, and independent failure retries.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Export entity"
+            value={exportEntity}
+            onChange={(e) => setExportEntity(e.target.value as typeof exportEntity)}
+            className="px-2.5 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-200"
+          >
+            <option value="scriptures">Scriptures</option>
+            <option value="users">Users (Safe Projection)</option>
+            <option value="festivals">Festivals</option>
+            <option value="puja_guides">Puja Guides</option>
+            <option value="playlists">Playlists</option>
+            <option value="routines">Routines</option>
+          </select>
           <button type="button" onClick={() => createExport('csv')} className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs inline-flex items-center gap-1.5">
-            <Download className="w-3.5 h-3.5" /> Export CSV
+            <Download className="w-3.5 h-3.5" /> CSV
           </button>
           <button type="button" onClick={() => createExport('json')} className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs inline-flex items-center gap-1.5">
-            <Download className="w-3.5 h-3.5" /> Export JSON
+            <Download className="w-3.5 h-3.5" /> JSON
+          </button>
+          <button type="button" onClick={() => createExport('xlsx')} className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs inline-flex items-center gap-1.5">
+            <Download className="w-3.5 h-3.5" /> XLSX
           </button>
         </div>
       </div>
@@ -138,14 +180,22 @@ export default function AdminBulkPage() {
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Upload className="w-4 h-4 text-amber-400" /> Scripture Bulk Import Wizard
           </h2>
-          <select
-            value={importFormat}
-            onChange={(e) => setImportFormat(e.target.value as 'csv' | 'json')}
-            className="px-2.5 py-1 rounded bg-slate-950 border border-slate-700 text-xs"
-          >
-            <option value="csv">CSV</option>
-            <option value="json">JSON</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="cursor-pointer px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
+              Upload .csv / .json / .xlsx
+              <input type="file" accept=".csv,.json,.xlsx" onChange={handleFileUpload} className="hidden" />
+            </label>
+            <select
+              aria-label="Import format"
+              value={importFormat}
+              onChange={(e) => setImportFormat(e.target.value as 'csv' | 'json' | 'xlsx')}
+              className="px-2.5 py-1 rounded bg-slate-950 border border-slate-700 text-xs"
+            >
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+              <option value="xlsx">XLSX (Base64)</option>
+            </select>
+          </div>
         </div>
         <textarea
           rows={5}
@@ -179,7 +229,7 @@ export default function AdminBulkPage() {
       {/* Bulk Job Dashboard */}
       <section className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white">Job History & Recovery Dashboard</h2>
+          <h2 className="text-sm font-semibold text-white">Job History &amp; Recovery Dashboard</h2>
           <button type="button" onClick={loadJobs} className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
@@ -222,6 +272,11 @@ export default function AdminBulkPage() {
                     </td>
                     <td className="p-3 text-slate-500 whitespace-nowrap">{new Date(j.created_at).toLocaleString()}</td>
                     <td className="p-3 flex flex-wrap gap-1.5">
+                      {j.status === 'awaiting_approval' && (
+                        <button type="button" onClick={() => jobAction(j.id, 'approve')} className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-semibold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Approve
+                        </button>
+                      )}
                       {j.status === 'running' && (
                         <button type="button" onClick={() => jobAction(j.id, 'pause')} className="p-1 rounded border border-slate-700" title="Pause"><Pause className="w-3 h-3" /></button>
                       )}
@@ -229,9 +284,16 @@ export default function AdminBulkPage() {
                         <button type="button" onClick={() => jobAction(j.id, 'resume')} className="p-1 rounded border border-slate-700" title="Resume"><Play className="w-3 h-3" /></button>
                       )}
                       {j.failed_count > 0 && (
-                        <button type="button" onClick={() => jobAction(j.id, 'retry_failures')} className="px-2 py-0.5 rounded border border-amber-500/40 text-amber-300 inline-flex items-center gap-1"><RotateCcw className="w-3 h-3" /> Retry Failed</button>
+                        <>
+                          <button type="button" onClick={() => jobAction(j.id, 'retry_failures')} className="px-2 py-0.5 rounded border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
+                            <RotateCcw className="w-3 h-3" /> Retry
+                          </button>
+                          <a href={`/api/admin/bulk/jobs/${j.id}/failures?download=true&format=csv`} className="px-2 py-0.5 rounded border border-red-500/40 text-red-300 inline-flex items-center gap-1">
+                            <Download className="w-3 h-3" /> Failures CSV
+                          </a>
+                        </>
                       )}
-                      {(j.status === 'pending' || j.status === 'paused') && (
+                      {(j.status === 'pending' || j.status === 'paused' || j.status === 'awaiting_approval') && (
                         <button type="button" onClick={() => jobAction(j.id, 'cancel')} className="p-1 rounded border border-red-500/40 text-red-300" title="Cancel"><XCircle className="w-3 h-3" /></button>
                       )}
                       {j.operation_type === 'bulk_export' && j.status === 'completed' && (

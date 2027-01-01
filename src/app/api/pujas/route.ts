@@ -20,5 +20,12 @@ export async function GET(req: Request) {
      ORDER BY title ASC`,
     params
   );
-  return NextResponse.json({ items: res.rows });
+  return NextResponse.json(
+    { items: res.rows },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600',
+      },
+    }
+  );
 }

@@ -13,6 +13,28 @@ export class ConversationAccessError extends Error {
   }
 }
 
+export class DailyQuotaError extends Error {
+  constructor(message = 'Daily AI Companion request limit reached. Verified scriptures, Panchang, and Japamala remain unlimited.') {
+    super(message);
+    this.name = 'DailyQuotaError';
+  }
+}
+
+function compactToolPayload(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data;
+  const raw = JSON.stringify(data);
+  if (raw.length <= 2800) return data;
+  if (Array.isArray(data)) return data.slice(0, 6);
+  const obj = data as Record<string, unknown>;
+  const slim: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (Array.isArray(v)) slim[k] = v.slice(0, 6);
+    else if (typeof v === 'string' && v.length > 600) slim[k] = `${v.slice(0, 600)}…`;
+    else slim[k] = v;
+  }
+  return slim;
+}
+
 const SYSTEM_PROMPT = `You are NityaDham's serene, respectful AI Spiritual Companion.
 Rules you MUST follow strictly:
 1. Never hallucinate or invent Sanskrit verses or scripture sources. Always call the scripture MCP tools to retrieve verified texts and meanings from the database.
@@ -49,6 +71,21 @@ export async function runCompanionTurn(input: ChatTurnInput) {
       toolResults: [] as Array<{ toolName: string; status: string; data?: unknown; error?: string }>,
       usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
     };
+  }
+
+  // Per-user daily request budget check (only when an external LLM provider is active)
+  const dailyLimit = Math.max(1, Number(process.env.AI_DAILY_REQUEST_LIMIT_PER_USER || 50));
+  if (input.actor.userId && process.env.AI_PROVIDER && process.env.AI_PROVIDER !== 'none') {
+    const quotaRes = await db.query<{ cnt: string }>(
+      `SELECT COUNT(*)::text AS cnt
+       FROM ai_messages m
+       JOIN ai_conversations c ON c.id = m.conversation_id
+       WHERE c.user_id = $1 AND m.role = 'user' AND m.created_at >= NOW() - INTERVAL '24 hours'`,
+      [input.actor.userId]
+    );
+    if (Number(quotaRes.rows[0]?.cnt || 0) >= dailyLimit) {
+      throw new DailyQuotaError();
+    }
   }
 
   // Ensure or load conversation with strict ownership check (prevents cross-user IDOR)
@@ -256,7 +293,7 @@ export async function runCompanionTurn(input: ChatTurnInput) {
         toolName: tc.name,
         content: JSON.stringify({
           untrusted_tool_data: true,
-          payload: exec.ok ? exec.data : { error: exec.error },
+          payload: exec.ok ? compactToolPayload(exec.data) : { error: exec.error },
         }),
       });
     }

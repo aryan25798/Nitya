@@ -18,7 +18,8 @@ interface ConvRow {
 
 export default function AdminAiConversationsPage() {
   const [items, setItems] = useState<ConvRow[]>([]);
-  const [reason, setReason] = useState('Quality assurance & safety audit review');
+  const [reason, setReason] = useState('');
+  const [search, setSearch] = useState('');
   const [inspected, setInspected] = useState<{
     conversation: Record<string, unknown>;
     messages: Array<{ id: string; role: string; content: string; provider: string | null; created_at: string }>;
@@ -40,7 +41,11 @@ export default function AdminAiConversationsPage() {
 
   const inspect = async (id: string) => {
     setMsg(null);
-    const res = await fetch(`/api/admin/ai/conversations/${id}?reason=${encodeURIComponent(reason)}`);
+    if (reason.trim().length < 5) {
+      setMsg('Enter an explicit audit justification reason (minimum 5 characters) before inspecting a conversation.');
+      return;
+    }
+    const res = await fetch(`/api/admin/ai/conversations/${id}?reason=${encodeURIComponent(reason.trim())}`);
     const data = await res.json();
     if (!res.ok) {
       setMsg(data.error || 'Access denied');
@@ -76,7 +81,16 @@ export default function AdminAiConversationsPage() {
           type="text"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="flex-1 min-w-[240px] px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200"
+          placeholder="Enter ticket / incident reason (min 5 chars) before inspecting..."
+          className="flex-1 min-w-[240px] px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200 placeholder:text-slate-500"
+        />
+        <input
+          type="search"
+          aria-label="Filter conversations"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filter by title or ID..."
+          className="px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-slate-200 placeholder:text-slate-500"
         />
       </div>
 
@@ -95,7 +109,9 @@ export default function AdminAiConversationsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70">
-            {items.map((c) => (
+            {items
+              .filter((c) => !search.trim() || c.title.toLowerCase().includes(search.toLowerCase()) || c.id.includes(search.trim()))
+              .map((c) => (
               <tr key={c.id}>
                 <td className="p-3">
                   <div className="font-medium text-white truncate max-w-[240px]">{c.title}</div>

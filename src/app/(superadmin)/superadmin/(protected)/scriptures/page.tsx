@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckSquare, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
+import { CheckSquare, Edit3, Plus, RefreshCw, Square, Trash2, X } from 'lucide-react';
 
 interface ScriptureRow {
   id: string;
@@ -27,6 +27,10 @@ export default function AdminScripturesPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ slug: '', title: '', category: 'mantra', deity: '', originalLanguage: 'Sanskrit', summary: '' });
+  const [editorId, setEditorId] = useState<string | null>(null);
+  const [editorTitle, setEditorTitle] = useState('');
+  const [verseForm, setVerseForm] = useState({ verseNumber: 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', provenance: 'editorial_reviewed' });
+  const [previewModal, setPreviewModal] = useState<{ affectedCount: number; warnings: string[]; requiresDualApproval: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ pageSize: '50' });
@@ -100,7 +104,46 @@ export default function AdminScripturesPage() {
     load();
   };
 
+  const openVerseEditor = (row: ScriptureRow) => {
+    setEditorId(row.id);
+    setEditorTitle(row.title);
+    setVerseForm({ verseNumber: (row.verse_count || 0) + 1, sectionTitle: '', originalText: '', iast: '', meaningEn: '', meaningHi: '', provenance: 'editorial_reviewed' });
+  };
+
+  const saveVerse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editorId) return;
+    const res = await fetch(`/api/admin/scriptures/${editorId}/verses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(verseForm),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || 'Failed to save verse');
+      return;
+    }
+    setMsg(`Saved verse #${verseForm.verseNumber} to '${editorTitle}'`);
+    setEditorId(null);
+    load();
+  };
+
+  const requestDeletePreview = async () => {
+    const selectionSpec = selectAllFiltered
+      ? { mode: 'filter', filters: { search: search.trim() || undefined, category: category !== 'all' ? category : undefined } }
+      : { mode: 'ids', ids: Array.from(selectedIds) };
+    const res = await fetch('/api/admin/bulk/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetEntity: 'scriptures', operationType: 'bulk_delete', selectionSpec }),
+    });
+    const data = await res.json();
+    if (res.ok && data.preview) setPreviewModal(data.preview);
+    else setMsg(data.error || 'Preview denied');
+  };
+
   const runBulk = async (operationType: 'bulk_publish' | 'bulk_unpublish' | 'bulk_archive' | 'bulk_delete') => {
+    setPreviewModal(null);
     const selectionSpec = selectAllFiltered
       ? { mode: 'filter', filters: { search: search.trim() || undefined, category: category !== 'all' ? category : undefined } }
       : { mode: 'ids', ids: Array.from(selectedIds) };
@@ -211,7 +254,7 @@ export default function AdminScripturesPage() {
             <button type="button" onClick={() => runBulk('bulk_publish')} className="px-2.5 py-1 rounded bg-emerald-600 text-white">Bulk Publish</button>
             <button type="button" onClick={() => runBulk('bulk_unpublish')} className="px-2.5 py-1 rounded bg-slate-700 text-white">Unpublish</button>
             <button type="button" onClick={() => runBulk('bulk_archive')} className="px-2.5 py-1 rounded bg-slate-700 text-white">Archive</button>
-            <button type="button" onClick={() => runBulk('bulk_delete')} className="px-2.5 py-1 rounded bg-red-600 text-white inline-flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete</button>
+            <button type="button" onClick={requestDeletePreview} className="px-2.5 py-1 rounded bg-red-600 text-white inline-flex items-center gap-1"><Trash2 className="w-3 h-3" /> Delete</button>
           </div>
         </div>
       )}
@@ -258,7 +301,14 @@ export default function AdminScripturesPage() {
                   </span>
                 </td>
                 <td className="p-3 font-mono text-slate-500">v{row.version}</td>
-                <td className="p-3">
+                <td className="p-3 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openVerseEditor(row)}
+                    className="px-2 py-1 rounded border border-slate-700 hover:border-amber-500/50 text-slate-200 inline-flex items-center gap-1"
+                  >
+                    <Edit3 className="w-3 h-3" /> Verses
+                  </button>
                   <button
                     type="button"
                     onClick={() => togglePublish(row)}
@@ -272,6 +322,51 @@ export default function AdminScripturesPage() {
           </tbody>
         </table>
       </div>
+
+      {/* Verse Editorial Drawer */}
+      {editorId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+          <form onSubmit={saveVerse} className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-white">Upsert Verse — {editorTitle}</h2>
+              <button type="button" onClick={() => setEditorId(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" min={1} required value={verseForm.verseNumber} onChange={(e) => setVerseForm({ ...verseForm, verseNumber: Number(e.target.value) })} placeholder="Verse #" className="px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+              <input value={verseForm.sectionTitle} onChange={(e) => setVerseForm({ ...verseForm, sectionTitle: e.target.value })} placeholder="Section (e.g. Chaupai 1)" className="px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            </div>
+            <textarea required rows={3} value={verseForm.originalText} onChange={(e) => setVerseForm({ ...verseForm, originalText: e.target.value })} placeholder="Original Devanagari text" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.iast} onChange={(e) => setVerseForm({ ...verseForm, iast: e.target.value })} placeholder="IAST Transliteration" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.meaningEn} onChange={(e) => setVerseForm({ ...verseForm, meaningEn: e.target.value })} placeholder="English Meaning" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <textarea rows={2} value={verseForm.meaningHi} onChange={(e) => setVerseForm({ ...verseForm, meaningHi: e.target.value })} placeholder="Hindi Meaning" className="w-full px-3 py-2 rounded bg-slate-950 border border-slate-700 text-xs" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditorId(null)} className="px-3 py-2 rounded bg-slate-800 text-xs">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 text-xs font-semibold">Save Verse</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Bulk Delete Dry-Run Preview Modal */}
+      {previewModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-slate-900 p-6 space-y-4">
+            <h2 className="text-base font-semibold text-white">Confirm Bulk Delete</h2>
+            <p className="text-xs text-slate-300">
+              Affected scriptures: <strong className="text-red-300">{previewModal.affectedCount}</strong>
+            </p>
+            {previewModal.warnings.map((w, i) => (
+              <p key={i} className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded p-2">{w}</p>
+            ))}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setPreviewModal(null)} className="px-3 py-2 rounded bg-slate-800 text-xs">Cancel</button>
+              <button type="button" onClick={() => runBulk('bulk_delete')} className="px-4 py-2 rounded bg-red-600 text-white text-xs font-semibold">
+                {previewModal.requiresDualApproval ? 'Submit for Dual Approval' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -32,7 +32,7 @@ const YOGA_NAMES = [
 
 const KARANA_ROTATING = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti (Bhadra)'];
 
-// 0=Sunday .. 6=Saturday Rahu Kaal eighth-segment index (1-based)
+// 0=Sunday .. 6=Saturday Rahu Kaal, Gulika Kaal, Yamaganda eighth-segment index (1-based)
 const RAHU_KAAL_SEGMENT: Record<number, number> = {
   0: 8, // Sun
   1: 2, // Mon
@@ -42,6 +42,32 @@ const RAHU_KAAL_SEGMENT: Record<number, number> = {
   5: 4, // Fri
   6: 3, // Sat
 };
+
+const GULIKA_SEGMENT: Record<number, number> = {
+  0: 7,
+  1: 6,
+  2: 5,
+  3: 4,
+  4: 3,
+  5: 2,
+  6: 1,
+};
+
+const YAMAGANDA_SEGMENT: Record<number, number> = {
+  0: 5,
+  1: 4,
+  2: 3,
+  3: 2,
+  4: 1,
+  5: 7,
+  6: 6,
+};
+
+const LUNAR_MONTHS = [
+  'Chaitra', 'Vaishakha', 'Jyeshtha', 'Ashadha',
+  'Shravana', 'Bhadrapada', 'Ashwin', 'Kartika',
+  'Margashirsha', 'Pausha', 'Magha', 'Phalguna',
+];
 
 function norm360(deg: number): number {
   let d = deg % 360;
@@ -180,7 +206,12 @@ export interface CalculatedPanchang {
   sunrise: string;
   sunset: string;
   rahuKaal: string;
+  gulikaKaal: string;
+  yamaganda: string;
+  brahmaMuhurta: string;
   abhijitMuhurat: string;
+  amantaMonth: string;
+  purnimantaMonth: string;
   weekday: string;
   specialObservances: string[];
   sourceInfo: string;
@@ -237,9 +268,25 @@ export function calculatePanchang(input: {
   const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dow]!;
 
   const seg = RAHU_KAAL_SEGMENT[dow] ?? 8;
+  const gSeg = GULIKA_SEGMENT[dow] ?? 7;
+  const ySeg = YAMAGANDA_SEGMENT[dow] ?? 5;
   const segLen = daylightMin / 8;
   const rahuStart = sunriseMinUtc + (seg - 1) * segLen;
   const rahuEnd = rahuStart + segLen;
+  const gulikaStart = sunriseMinUtc + (gSeg - 1) * segLen;
+  const gulikaEnd = gulikaStart + segLen;
+  const yamaStart = sunriseMinUtc + (ySeg - 1) * segLen;
+  const yamaEnd = yamaStart + segLen;
+
+  // Brahma Muhurta: 96 minutes to 48 minutes before local sunrise
+  const brahmaStart = sunriseMinUtc - 96;
+  const brahmaEnd = sunriseMinUtc - 48;
+
+  // Approximate lunar month from sidereal Sun longitude (0° Aries/Mesha ≈ Chaitra/Vaishakha)
+  const amantaIdx = Math.floor(sunSid / 30) % 12;
+  const amantaMonth = LUNAR_MONTHS[amantaIdx]!;
+  const purnimantaIdx = tithiIndex >= 15 ? (amantaIdx + 1) % 12 : amantaIdx;
+  const purnimantaMonth = LUNAR_MONTHS[purnimantaIdx]!;
 
   const solarNoon = (sunriseMinUtc + sunsetMinUtc) / 2;
   const abhijitHalf = daylightMin / 30; // ~24 min each side
@@ -268,7 +315,12 @@ export function calculatePanchang(input: {
     sunrise: formatUtcMinutesInTz(dateStr, sunriseMinUtc, timezone),
     sunset: formatUtcMinutesInTz(dateStr, sunsetMinUtc, timezone),
     rahuKaal: `${formatUtcMinutesInTz(dateStr, rahuStart, timezone)} – ${formatUtcMinutesInTz(dateStr, rahuEnd, timezone)}`,
+    gulikaKaal: `${formatUtcMinutesInTz(dateStr, gulikaStart, timezone)} – ${formatUtcMinutesInTz(dateStr, gulikaEnd, timezone)}`,
+    yamaganda: `${formatUtcMinutesInTz(dateStr, yamaStart, timezone)} – ${formatUtcMinutesInTz(dateStr, yamaEnd, timezone)}`,
+    brahmaMuhurta: `${formatUtcMinutesInTz(dateStr, brahmaStart, timezone)} – ${formatUtcMinutesInTz(dateStr, brahmaEnd, timezone)}`,
     abhijitMuhurat: `${formatUtcMinutesInTz(dateStr, abhijitStart, timezone)} – ${formatUtcMinutesInTz(dateStr, abhijitEnd, timezone)}`,
+    amantaMonth,
+    purnimantaMonth,
     weekday,
     specialObservances,
     sourceInfo: 'Jean Meeus Astronomical Ephemeris + Lahiri Ayanamsa (Traditional Approximate Calculation)',

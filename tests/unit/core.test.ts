@@ -6,6 +6,8 @@ import { detectPromptInjection, redactSecrets } from '@/lib/security/sanitize';
 import { parseRawImportData, validateScriptureImportRows } from '@/lib/bulk/parsers';
 import { scrubSensitiveFields, serializeExport } from '@/lib/bulk/exporter';
 import { ROLE_PERMISSION_MAP } from '@/lib/security/rbac';
+import { VERIFIED_SCRIPTURES } from '@/data/verified-scriptures';
+import { buildDailyPrayerIcs, buildFestivalPrepIcs } from '@/lib/reminders/ics';
 
 describe('Unit: Astronomical Panchang Engine', () => {
   it('computes complete Panchang with source metadata for New Delhi', () => {
@@ -83,5 +85,35 @@ bad-cat,Bad Category,unknown_cat,Hindi`;
     const csv = serializeExport(scrubbed, 'csv');
     expect(csv.data).toContain('email,role');
     expect(csv.data).not.toContain('password_hash');
+  });
+});
+
+describe('Unit: Phase 1-4 Product Upgrades', () => {
+  it('ships complete traditional 43-verse Hanuman Chalisa', () => {
+    const hc = VERIFIED_SCRIPTURES.find((s) => s.slug === 'hanuman-chalisa');
+    expect(hc).toBeDefined();
+    expect(hc!.verses.length).toBe(43);
+    expect(hc!.verses[0]!.sectionTitle).toBe('Doha 1');
+    expect(hc!.verses[42]!.sectionTitle).toBe('Closing Doha');
+  });
+
+  it('computes extended Vedic Panchang muhurats and lunar months', () => {
+    const p = calculatePanchang({ date: '2027-01-14', city: 'New Delhi', latitude: 28.6139, longitude: 77.209, timezone: 'Asia/Kolkata' });
+    expect(p.brahmaMuhurta).toBeTruthy();
+    expect(p.gulikaKaal).toBeTruthy();
+    expect(p.yamaganda).toBeTruthy();
+    expect(p.amantaMonth).toBeTruthy();
+    expect(p.purnimantaMonth).toBeTruthy();
+  });
+
+  it('generates valid RFC 5545 .ics calendar events for daily prayers and festivals', () => {
+    const daily = buildDailyPrayerIcs({ title: 'Morning Hanuman Chalisa', timeOfDay: '07:00' });
+    expect(daily).toContain('BEGIN:VCALENDAR');
+    expect(daily).toContain('RRULE:FREQ=DAILY');
+    expect(daily).toContain('Morning Hanuman Chalisa');
+
+    const fest = buildFestivalPrepIcs({ name: 'Maha Shivratri', festivalDate: '2027-03-06', description: 'Night vigil' });
+    expect(fest).toContain('DTSTART;VALUE=DATE:20270306');
+    expect(fest).toContain('TRIGGER:-P1D');
   });
 });

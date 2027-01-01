@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Search, ShieldCheck } from 'lucide-react';
+import { BookOpen, Check, Compass, Search, ShieldCheck } from 'lucide-react';
+import { idbGetAll } from '@/lib/offline/idb';
 
 interface ScriptureItem {
   id: string;
@@ -30,12 +31,36 @@ const CATEGORIES = [
   { key: 'suktam', label: 'Suktam' },
 ];
 
+const DEITIES = ['All', 'Hanuman', 'Shiva', 'Vishnu', 'Krishna', 'Lakshmi', 'Ganesha', 'Rama'];
+
+const JOURNEYS = [
+  {
+    title: '7-Day Daily Calm',
+    desc: 'Start gently with 5-minute dawn mantras and Gita reflections.',
+    href: '/reader/gayatri-mantra',
+  },
+  {
+    title: 'Hanuman Bhakti Path',
+    desc: 'Recite the complete 43-verse Hanuman Chalisa with meanings.',
+    href: '/reader/hanuman-chalisa',
+  },
+];
+
 export default function SacredLibraryPage() {
   const [items, setItems] = useState<ScriptureItem[]>([]);
+  const [offlineSlugs, setOfflineSlugs] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('all');
+  const [deity, setDeity] = useState('All');
+  const [offlineOnly, setOfflineOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [language, setLanguage] = useState('all');
+
+  useEffect(() => {
+    idbGetAll<{ slug: string }>('scriptures')
+      .then((rows) => setOfflineSlugs(new Set(rows.map((r) => r.slug))))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,9 +76,7 @@ export default function SacredLibraryPage() {
         const data = await res.json();
         setItems(data.items ?? []);
       } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setItems([]);
-        }
+        if ((err as Error).name !== 'AbortError') setItems([]);
       } finally {
         setLoading(false);
       }
@@ -62,14 +85,40 @@ export default function SacredLibraryPage() {
     return () => controller.abort();
   }, [category, search, language]);
 
+  const visibleItems = items.filter((item) => {
+    if (offlineOnly && !offlineSlugs.has(item.slug)) return false;
+    if (deity !== 'All' && !(item.deity || '').toLowerCase().includes(deity.toLowerCase())) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       <div className="space-y-2">
         <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Sacred Library</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Verified Scriptures & Prayers</h1>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Verified Scriptures &amp; Prayers</h1>
         <p className="text-sm text-text-secondary max-w-2xl">
           Every text includes scholarly attribution, original script, IAST transliteration, word-by-word meanings, and offline save support.
         </p>
+      </div>
+
+      {/* Guided Spiritual Journeys */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {JOURNEYS.map((j) => (
+          <Link
+            key={j.title}
+            href={j.href}
+            className="rounded-xl border border-accent-gold/40 bg-bg-surface p-4 flex items-center justify-between gap-3 hover:border-accent-gold transition"
+          >
+            <div>
+              <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-accent-sandalwood font-semibold">
+                <Compass className="w-3 h-3" /> Guided Path
+              </span>
+              <h2 className="font-display text-lg font-semibold">{j.title}</h2>
+              <p className="text-xs text-text-secondary">{j.desc}</p>
+            </div>
+            <span className="text-accent-primary text-sm shrink-0">Begin →</span>
+          </Link>
+        ))}
       </div>
 
       {/* Filters */}
@@ -96,23 +145,48 @@ export default function SacredLibraryPage() {
           <option value="Hindi">Hindi</option>
           <option value="Awadhi">Awadhi</option>
         </select>
+        <button
+          type="button"
+          onClick={() => setOfflineOnly((v) => !v)}
+          className={`px-4 py-2.5 rounded-xl border text-xs font-medium shrink-0 ${
+            offlineOnly ? 'bg-emerald-700 text-white border-emerald-700' : 'border-border-subtle bg-bg-elevated text-text-secondary'
+          }`}
+        >
+          Saved Offline ({offlineSlugs.size})
+        </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            onClick={() => setCategory(c.key)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${
-              category === c.key
-                ? 'bg-accent-primary text-parchment border-accent-primary'
-                : 'border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent-gold'
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => setCategory(c.key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${
+                category === c.key
+                  ? 'bg-accent-primary text-parchment border-accent-primary'
+                  : 'border-border-subtle bg-bg-elevated text-text-secondary hover:border-accent-gold'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {DEITIES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDeity(d)}
+              className={`px-2.5 py-1 rounded-full text-[11px] border ${
+                deity === d ? 'border-accent-gold bg-accent-gold/20 font-medium text-text-primary' : 'border-border-subtle bg-bg-surface text-text-muted'
+              }`}
+            >
+              {d === 'All' ? 'All Deities' : d}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Results */}
@@ -122,15 +196,15 @@ export default function SacredLibraryPage() {
             <div key={n} className="h-44 rounded-xl border border-border-subtle bg-bg-surface animate-pulse" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <div className="rounded-xl border border-border-subtle bg-bg-surface p-10 text-center space-y-2">
           <BookOpen className="w-8 h-8 mx-auto text-text-muted" />
           <p className="font-display text-xl">No matching scriptures found</p>
-          <p className="text-xs text-text-muted">Try clearing your search or selecting another category.</p>
+          <p className="text-xs text-text-muted">Try clearing your search or selecting another category/deity.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <Link
               key={item.slug}
               href={`/reader/${item.slug}`}
@@ -141,8 +215,8 @@ export default function SacredLibraryPage() {
                   {item.category.replace('_', ' ')}
                 </span>
                 <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 text-[11px]">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Verified
+                  {offlineSlugs.has(item.slug) ? <Check className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                  {offlineSlugs.has(item.slug) ? 'Offline Ready' : 'Verified'}
                 </span>
               </div>
               <h2 className="font-display text-xl font-semibold text-text-primary">{item.title}</h2>

@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
+import { Bell, CalendarPlus, Database, Download, LogOut, Shield, Trash2, User } from 'lucide-react';
 import { getStorageEstimate, idbClearAll } from '@/lib/offline/idb';
 import { syncGuestDataToCloud } from '@/lib/offline/sync';
+import { buildDailyPrayerIcs, downloadIcsFile } from '@/lib/reminders/ics';
 
 interface UserInfo {
   id: string;
@@ -255,6 +256,13 @@ export default function SettingsPage() {
           />
           <button type="submit" className="px-4 py-2 rounded-lg bg-accent-primary text-parchment text-sm font-medium">
             Save
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadIcsFile('nityadham-daily-prayer.ics', buildDailyPrayerIcs({ title: remTitle, timeOfDay: remTime }))}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
+          >
+            <CalendarPlus className="w-3.5 h-3.5 text-accent-primary" /> Export .ics
           </button>
         </form>
         {reminders.length > 0 && (

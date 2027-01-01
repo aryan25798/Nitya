@@ -42,6 +42,7 @@ const MOBILE_BOTTOM = [
 export default function UserShellLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [theme, setTheme] = useState<'day' | 'evening'>('day');
+  const [seniorMode, setSeniorMode] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -50,6 +51,11 @@ export default function UserShellLayout({ children }: { children: React.ReactNod
     if (saved === 'evening' || saved === 'day') {
       setTheme(saved);
       document.documentElement.setAttribute('data-theme', saved);
+    }
+    const savedSenior = localStorage.getItem('nd_senior_mode');
+    if (savedSenior === 'true') {
+      setSeniorMode(true);
+      document.documentElement.setAttribute('data-mode', 'senior');
     }
     setIsOffline(!navigator.onLine);
     const goOffline = () => setIsOffline(true);
@@ -71,6 +77,14 @@ export default function UserShellLayout({ children }: { children: React.ReactNod
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('nd_theme', next);
+  };
+
+  const toggleSeniorMode = () => {
+    const next = !seniorMode;
+    setSeniorMode(next);
+    if (next) document.documentElement.setAttribute('data-mode', 'senior');
+    else document.documentElement.removeAttribute('data-mode');
+    localStorage.setItem('nd_senior_mode', String(next));
   };
 
   return (
@@ -122,6 +136,19 @@ export default function UserShellLayout({ children }: { children: React.ReactNod
           </nav>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleSeniorMode}
+              aria-label={seniorMode ? 'Disable Varishtha large-text mode' : 'Enable Varishtha large-text mode'}
+              title="Varishtha Mode (Larger text & higher contrast)"
+              className={`px-2 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+                seniorMode
+                  ? 'bg-accent-primary text-parchment border-accent-primary'
+                  : 'border-border-subtle text-text-secondary hover:bg-bg-surface'
+              }`}
+            >
+              A+
+            </button>
             <Link
               href="/settings"
               aria-label="Profile and Settings"

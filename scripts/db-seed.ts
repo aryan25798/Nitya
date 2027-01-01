@@ -146,31 +146,6 @@ async function main() {
         ]
       );
 
-      for (const v of s.verses) {
-        const verseId = newId();
-        await db.query(
-          `INSERT INTO scripture_verses (
-            id, scripture_id, verse_number, section_title, original_text, meter, provenance
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-          [verseId, scriptureId, v.verseNumber, v.sectionTitle ?? null, v.originalText, v.meter ?? null, v.provenance]
-        );
-        await db.query(
-          `INSERT INTO transliterations (id, verse_id, script_code, transliterated_text, standard, is_verified)
-           VALUES ($1,$2,'IAST',$3,'IAST',TRUE) ON CONFLICT DO NOTHING`,
-          [newId(), verseId, v.iast]
-        );
-        await db.query(
-          `INSERT INTO translations (id, verse_id, language_code, word_by_word, full_meaning, explanation, provenance, source_id)
-           VALUES ($1,$2,'en',$3::jsonb,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-          [newId(), verseId, JSON.stringify(v.wordByWord), v.fullMeaningEn, v.explanation ?? null, v.provenance, sourceId]
-        );
-        await db.query(
-          `INSERT INTO translations (id, verse_id, language_code, word_by_word, full_meaning, explanation, provenance, source_id)
-           VALUES ($1,$2,'hi',$3::jsonb,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-          [newId(), verseId, JSON.stringify(v.wordByWord), v.fullMeaningHi, v.explanation ?? null, v.provenance, sourceId]
-        );
-      }
-
       await db.query(
         `INSERT INTO audio_assets (id, scripture_id, title, artist_or_reciter, audio_url, license_type, attribution)
          VALUES ($1,$2,$3,$4,NULL,$5,$6)`,
@@ -182,6 +157,53 @@ async function main() {
           'Browser Web Speech API Fallback (Licensed audio can be attached in Superadmin)',
           s.sourceName,
         ]
+      );
+    }
+
+    // Always upsert verses, transliterations, and meanings idempotently so newly expanded texts sync cleanly
+    for (const v of s.verses) {
+      const verseId = newId();
+      const vUp = await db.query<{ id: string }>(
+        `INSERT INTO scripture_verses (
+          id, scripture_id, verse_number, section_title, original_text, meter, provenance
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT (scripture_id, verse_number) DO UPDATE SET
+          section_title = EXCLUDED.section_title,
+          original_text = EXCLUDED.original_text,
+          meter = EXCLUDED.meter,
+          provenance = EXCLUDED.provenance,
+          updated_at = NOW()
+        RETURNING id`,
+        [verseId, scriptureId, v.verseNumber, v.sectionTitle ?? null, v.originalText, v.meter ?? null, v.provenance]
+      );
+      const actualVerseId = vUp.rows[0]!.id;
+      await db.query(
+        `INSERT INTO transliterations (id, verse_id, script_code, transliterated_text, standard, is_verified)
+         VALUES ($1,$2,'IAST',$3,'IAST',TRUE)
+         ON CONFLICT (verse_id, script_code) DO UPDATE SET transliterated_text = EXCLUDED.transliterated_text, updated_at = NOW()`,
+        [newId(), actualVerseId, v.iast]
+      );
+      await db.query(
+        `INSERT INTO translations (id, verse_id, language_code, word_by_word, full_meaning, explanation, provenance, source_id)
+         VALUES ($1,$2,'en',$3::jsonb,$4,$5,$6,$7)
+         ON CONFLICT (verse_id, language_code) DO UPDATE SET
+           word_by_word = EXCLUDED.word_by_word,
+           full_meaning = EXCLUDED.full_meaning,
+           explanation = EXCLUDED.explanation,
+           provenance = EXCLUDED.provenance,
+           updated_at = NOW()`,
+        [newId(), actualVerseId, JSON.stringify(v.wordByWord), v.fullMeaningEn, v.explanation ?? null, v.provenance, sourceId]
+      );
+      await db.query(
+        `INSERT INTO translations (id, verse_id, language_code, word_by_word, full_meaning, explanation, provenance, source_id)
+         VALUES ($1,$2,'hi',$3::jsonb,$4,$5,$6,$7)
+         ON CONFLICT (verse_id, language_code) DO UPDATE SET
+           word_by_word = EXCLUDED.word_by_word,
+           full_meaning = EXCLUDED.full_meaning,
+           explanation = EXCLUDED.explanation,
+           provenance = EXCLUDED.provenance,
+           updated_at = NOW()`,
+        [newId(), actualVerseId, JSON.stringify(v.wordByWord), v.fullMeaningHi, v.explanation ?? null, v.provenance, sourceId]
       );
     }
   }

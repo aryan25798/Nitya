@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
+  Compass,
+  Copy,
   Download,
   Pause,
   Play,
@@ -13,6 +15,7 @@ import {
   Share2,
   ShieldCheck,
   Volume2,
+  X,
 } from 'lucide-react';
 import { idbGet, idbPut } from '@/lib/offline/idb';
 
@@ -48,6 +51,7 @@ interface ScriptureDetail {
   source_name: string | null;
   author_or_lineage: string | null;
   verses: Verse[];
+  audioAssets?: Array<{ url?: string; title?: string }>;
 }
 
 const FONT_SIZES = {
@@ -78,10 +82,49 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
   const [repeatCount, setRepeatCount] = useState(0);
   const stopFlagRef = useRef(false);
 
+  // Contextual "Ask AI about this verse" slide-over
+  const [studyVerse, setStudyVerse] = useState<Verse | null>(null);
+  const [studyReply, setStudyReply] = useState<string | null>(null);
+  const [studyLoading, setStudyLoading] = useState(false);
+
   const flash = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2600);
   };
+
+  // Load persisted reader prefs
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('nd_reader_prefs');
+      if (raw) {
+        const p = JSON.parse(raw) as {
+          lang?: 'en' | 'hi';
+          showTranslit?: boolean;
+          showWords?: boolean;
+          showMeaning?: boolean;
+          fontSize?: keyof typeof FONT_SIZES;
+        };
+        if (p.lang) setLang(p.lang);
+        if (typeof p.showTranslit === 'boolean') setShowTranslit(p.showTranslit);
+        if (typeof p.showWords === 'boolean') setShowWords(p.showWords);
+        if (typeof p.showMeaning === 'boolean') setShowMeaning(p.showMeaning);
+        if (p.fontSize && p.fontSize in FONT_SIZES) setFontSize(p.fontSize);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'nd_reader_prefs',
+        JSON.stringify({ lang, showTranslit, showWords, showMeaning, fontSize })
+      );
+    } catch {
+      // ignore
+    }
+  }, [lang, showTranslit, showWords, showMeaning, fontSize]);
 
   useEffect(() => {
     const load = async () => {
@@ -91,7 +134,6 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         if (res.ok) {
           const data = await res.json();
           setScripture(data.scripture);
-          // Save reading history (best effort)
           fetch('/api/nitya/history', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -137,22 +179,55 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
     flash('Saved locally for offline reading');
   };
 
-  const handleBookmark = async () => {
+  const handleBookmark = async (verseNum = 0) => {
     if (!scripture) return;
     await idbPut('bookmarks', {
-      id: `${scripture.slug}:0`,
+      id: `${scripture.slug}:${verseNum}`,
       scriptureSlug: scripture.slug,
       title: scripture.title,
-      verseNumber: 0,
+      verseNumber: verseNum,
       createdAt: new Date().toISOString(),
     });
     fetch('/api/nitya/bookmarks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scriptureSlug: scripture.slug, verseNumber: 0 }),
+      body: JSON.stringify({ scriptureSlug: scripture.slug, verseNumber: verseNum }),
     }).catch(() => undefined);
-    setBookmarked(true);
-    flash('Saved to My Nitya bookmarks');
+    if (verseNum === 0) setBookmarked(true);
+    flash(verseNum > 0 ? `Bookmarked verse ${verseNum}` : 'Saved to My Nitya bookmarks');
+  };
+
+  const handleCopyVerse = async (v: Verse) => {
+    if (!scripture) return;
+    const tr = v.translations?.[lang] || v.translations?.en;
+    const txt = `${v.original_text}\n\n${tr?.fullMeaning || ''}\n— ${scripture.title} (${v.section_title || `Verse ${v.verse_number}`})`;
+    await navigator.clipboard?.writeText(txt).catch(() => undefined);
+    flash('Copied verse with attribution');
+  };
+
+  const openStudyLens = async (v: Verse) => {
+    if (!scripture) return;
+    setStudyVerse(v);
+    setStudyReply(null);
+    setStudyLoading(true);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `Briefly explain the meaning and daily spiritual takeaway of ${scripture.title} (${v.section_title || `verse ${v.verse_number}`}) in simple ${lang === 'hi' ? 'Hindi' : 'English'}.`,
+          contextScriptureSlug: scripture.slug,
+          contextVerseNumber: v.verse_number,
+          stream: false,
+        }),
+      });
+      const data = await res.json();
+      setStudyReply(res.ok ? data.content : data.error || 'AI explanation is currently unavailable.');
+    } catch {
+      setStudyReply('Offline mode: showing the verified traditional meaning above.');
+    } finally {
+      setStudyLoading(false);
+    }
   };
 
   const speakSequence = (startVerseIdx: number, currentRep: number) => {
@@ -180,14 +255,12 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
     const el = document.getElementById(`verse-${v.verse_number}`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    const text = v.transliterations?.IAST || v.original_text;
-    const utter = new SpeechSynthesisUtterance(text);
+    // Pass original Devanagari text (NOT IAST Latin) to hi-IN voice for accurate pronunciation!
+    const utter = new SpeechSynthesisUtterance(v.original_text);
     utter.rate = rate;
-    utter.lang = v.original_text ? 'hi-IN' : 'en-IN';
+    utter.lang = 'hi-IN';
     utter.onend = () => {
-      if (!stopFlagRef.current) {
-        speakSequence(startVerseIdx + 1, currentRep);
-      }
+      if (!stopFlagRef.current) speakSequence(startVerseIdx + 1, currentRep);
     };
     utter.onerror = () => setIsPlaying(false);
     window.speechSynthesis.speak(utter);
@@ -221,8 +294,10 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
     );
   }
 
+  const audioUrl = scripture.audioAssets?.find((a) => typeof a?.url === 'string' && a.url.startsWith('http'))?.url;
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-20">
+    <div className="max-w-3xl mx-auto space-y-6 pb-36 lg:pb-28">
       {toast && (
         <div
           role="status"
@@ -245,7 +320,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-3.5 h-3.5" /> Traditional Verified
           </span>
-          <span className="text-text-muted">{scripture.original_language}</span>
+          <span className="text-text-muted">{scripture.original_language} • {scripture.verses.length} verses</span>
         </div>
 
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary">{scripture.title}</h1>
@@ -264,14 +339,14 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           </button>
           <button
             type="button"
-            onClick={handleBookmark}
+            onClick={() => handleBookmark(0)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
           >
             <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-accent-primary text-accent-primary' : ''}`} />
             {bookmarked ? 'Saved' : 'Save Prayer'}
           </button>
           <Link
-            href={`/cards?slug=${encodeURIComponent(scripture.slug)}`}
+            href={`/cards?slug=${encodeURIComponent(scripture.slug)}&verse=1`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
           >
             <Share2 className="w-3.5 h-3.5" />
@@ -279,6 +354,16 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
           </Link>
         </div>
       </header>
+
+      {/* Licensed Studio Audio Player (when audio_assets URL is configured) */}
+      {audioUrl && (
+        <div className="rounded-xl border border-accent-gold/40 bg-bg-surface p-4 space-y-2">
+          <p className="text-xs font-medium text-text-primary flex items-center gap-1.5">
+            <Volume2 className="w-4 h-4 text-accent-gold" /> Authentic Studio Recitation
+          </p>
+          <audio controls preload="none" src={audioUrl} className="w-full h-10" />
+        </div>
+      )}
 
       {/* Typography & Layer Controls */}
       <div className="rounded-xl border border-border-subtle bg-bg-surface p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -334,56 +419,6 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
-      {/* Audio / Recitation Controls */}
-      <div className="rounded-xl border border-border-subtle bg-bg-elevated p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={toggleAudio}
-            aria-label={isPlaying ? 'Pause recitation' : 'Play recitation'}
-            className="w-10 h-10 rounded-full bg-accent-primary text-parchment flex items-center justify-center shrink-0"
-          >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-          </button>
-          <div>
-            <p className="text-xs font-medium flex items-center gap-1.5">
-              <Volume2 className="w-3.5 h-3.5 text-accent-gold" /> Guided Recitation (TTS Fallback)
-            </p>
-            <p className="text-[11px] text-text-muted">
-              Verse {activeVerseIdx + 1} of {scripture.verses.length} • Repeat {repeatCount + 1}/{repeatTarget}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 text-xs">
-          <select
-            aria-label="Playback speed"
-            value={rate}
-            onChange={(e) => setRate(Number(e.target.value))}
-            className="px-2 py-1 rounded border border-border-subtle bg-bg-surface"
-          >
-            <option value={0.75}>0.75x</option>
-            <option value={0.95}>1.0x</option>
-            <option value={1.25}>1.25x</option>
-            <option value={1.5}>1.5x</option>
-          </select>
-          <div className="inline-flex items-center gap-1">
-            <Repeat className="w-3.5 h-3.5 text-text-muted" />
-            {([1, 3, 11, 108] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRepeatTarget(r)}
-                className={`px-2 py-1 rounded border ${
-                  repeatTarget === r ? 'bg-accent-gold/20 border-accent-gold text-text-primary font-medium' : 'border-border-subtle bg-bg-surface'
-                }`}
-              >
-                {r}×
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Verses */}
       <div className="space-y-5">
         {scripture.verses.map((v, idx) => {
@@ -393,17 +428,49 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
             <article
               key={v.id}
               id={`verse-${v.verse_number}`}
-              className={`rounded-2xl border p-6 sm:p-8 space-y-4 transition ${
+              className={`rounded-2xl border p-5 sm:p-8 space-y-4 transition ${
                 active
                   ? 'border-accent-saffron bg-bg-elevated shadow-diya'
                   : 'border-border-subtle bg-bg-elevated'
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
                 <span className="font-medium text-accent-sandalwood">
                   {v.section_title || `Verse ${v.verse_number}`}
+                  {v.meter ? ` • ${v.meter}` : ''}
                 </span>
-                <span>{v.meter || ''}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleBookmark(v.verse_number)}
+                    aria-label={`Bookmark verse ${v.verse_number}`}
+                    className="p-1.5 rounded-full hover:bg-bg-surface text-text-muted hover:text-accent-primary"
+                  >
+                    <Bookmark className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyVerse(v)}
+                    aria-label={`Copy verse ${v.verse_number}`}
+                    className="p-1.5 rounded-full hover:bg-bg-surface text-text-muted hover:text-text-primary"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <Link
+                    href={`/cards?slug=${encodeURIComponent(scripture.slug)}&verse=${v.verse_number}`}
+                    aria-label={`Create card for verse ${v.verse_number}`}
+                    className="p-1.5 rounded-full hover:bg-bg-surface text-text-muted hover:text-text-primary"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openStudyLens(v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border-subtle bg-bg-surface text-[11px] text-text-primary hover:border-accent-gold"
+                  >
+                    <Compass className="w-3 h-3 text-accent-gold" /> Explain
+                  </button>
+                </div>
               </div>
 
               <p className={`devanagari-text whitespace-pre-line text-center text-text-primary ${FONT_SIZES[fontSize]}`}>
@@ -430,7 +497,7 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
               {showMeaning && tr?.fullMeaning && (
                 <div className="pt-3 border-t border-border-subtle/70 space-y-1">
                   <span className="text-[10px] uppercase tracking-widest text-text-muted">
-                    {tr.provenance === 'ai_assisted' ? 'AI-Assisted Explanation' : 'Traditional Meaning'}
+                    {tr.provenance === 'ai_assisted' ? 'AI-Assisted Explanation' : 'Traditional Verified Meaning'}
                   </span>
                   <p className="font-serif text-sm sm:text-base text-text-secondary leading-relaxed">
                     {tr.fullMeaning}
@@ -448,6 +515,86 @@ export default function ScriptureReaderPage({ params }: { params: Promise<{ slug
         {scripture.author_or_lineage && <p><strong className="text-text-primary">Author / Lineage:</strong> {scripture.author_or_lineage}</p>}
         <p><strong className="text-text-primary">License:</strong> {scripture.copyright_info}</p>
       </footer>
+
+      {/* Sticky Bottom Mini Audio Player */}
+      <div className="fixed bottom-16 lg:bottom-4 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none">
+        <div className="max-w-3xl mx-auto pointer-events-auto rounded-2xl border border-border-subtle bg-bg-elevated/95 backdrop-blur shadow-sanctuary p-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleAudio}
+              aria-label={isPlaying ? 'Pause recitation' : 'Play recitation'}
+              className="w-9 h-9 rounded-full bg-accent-primary text-parchment flex items-center justify-center shrink-0"
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+            </button>
+            <div className="text-left">
+              <p className="text-xs font-medium text-text-primary">
+                Verse {activeVerseIdx + 1} / {scripture.verses.length}
+              </p>
+              <p className="text-[10px] text-text-muted">
+                Devanagari TTS • Repeat {repeatCount + 1}/{repeatTarget}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <select
+              aria-label="Playback speed"
+              value={rate}
+              onChange={(e) => setRate(Number(e.target.value))}
+              className="px-2 py-1 rounded border border-border-subtle bg-bg-surface"
+            >
+              <option value={0.75}>0.75×</option>
+              <option value={0.95}>1.0×</option>
+              <option value={1.25}>1.25×</option>
+            </select>
+            <Repeat className="w-3.5 h-3.5 text-text-muted hidden sm:inline" />
+            {([1, 3, 11, 108] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRepeatTarget(r)}
+                className={`px-2 py-1 rounded border ${
+                  repeatTarget === r ? 'bg-accent-gold/20 border-accent-gold text-text-primary font-medium' : 'border-border-subtle bg-bg-surface'
+                }`}
+              >
+                {r}×
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Contextual AI Verse Study Lens Drawer */}
+      {studyVerse && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="fixed inset-0 bg-stone/40" onClick={() => setStudyVerse(null)} />
+          <aside className="relative w-full max-w-md bg-bg-elevated border-l border-border-subtle p-6 flex flex-col gap-4 z-10 overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase tracking-wider text-accent-sandalwood font-medium">
+                AI-Assisted Verse Study
+              </span>
+              <button type="button" onClick={() => setStudyVerse(null)} aria-label="Close study drawer" className="p-1.5 rounded-full hover:bg-bg-surface">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-xl bg-bg-surface border border-border-subtle p-4 space-y-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-emerald-700 font-semibold">Verified Original Text</span>
+              <p className="devanagari-text text-base whitespace-pre-line">{studyVerse.original_text}</p>
+            </div>
+            <div className="rounded-xl bg-bg-page border border-accent-gold/30 p-4 space-y-2">
+              <span className="text-[10px] uppercase tracking-wider text-accent-sandalwood font-semibold">
+                AI-Assisted Reflection
+              </span>
+              {studyLoading ? (
+                <p className="text-xs text-text-muted italic">Reflecting with verified scripture context…</p>
+              ) : (
+                <p className="text-sm text-text-secondary whitespace-pre-wrap leading-relaxed">{studyReply}</p>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

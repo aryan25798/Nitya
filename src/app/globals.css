@@ -39,6 +39,30 @@
   --badge-text: #e6c687;
 }
 
+/* Varishtha (Senior & Low-Vision) Accessibility Mode */
+html[data-mode='senior'] {
+  font-size: 118%;
+}
+
+html[data-mode='senior'][data-theme='day'],
+html[data-mode='senior']:not([data-theme='evening']) {
+  --text-secondary: #2e241c;
+  --text-muted: #4a3c2f;
+  --border-subtle: #b9a48a;
+}
+
+html[data-mode='senior'][data-theme='evening'] {
+  --text-secondary: #f0e6d6;
+  --text-muted: #dfd0bc;
+  --border-subtle: #6e5a46;
+}
+
+html[data-mode='senior'] button,
+html[data-mode='senior'] select,
+html[data-mode='senior'] input {
+  min-height: 44px;
+}
+
 * {
   box-sizing: border-box;
 }

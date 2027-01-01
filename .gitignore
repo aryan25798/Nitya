@@ -14,3 +14,5 @@ tsconfig.tsbuildinfo
 *.log
 .DS_Store
 Thumbs.db
+
+.vercel

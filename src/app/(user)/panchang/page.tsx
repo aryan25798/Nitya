@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
+import { Calendar, LocateFixed, MapPin, Sun, Sunrise, Sunset } from 'lucide-react';
 import { CITY_PRESETS } from '@/lib/panchang/cities';
 
 interface PanchangData {
@@ -16,7 +16,12 @@ interface PanchangData {
   sunrise: string;
   sunset: string;
   rahuKaal: string;
+  gulikaKaal?: string;
+  yamaganda?: string;
+  brahmaMuhurta?: string;
   abhijitMuhurat: string;
+  amantaMonth?: string;
+  purnimantaMonth?: string;
   weekday: string;
   specialObservances: string[];
   sourceInfo: string;
@@ -27,11 +32,30 @@ interface PanchangData {
 export default function PanchangPage() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [city, setCity] = useState('New Delhi');
+  const [tradition, setTradition] = useState<'purnimanta' | 'amanta'>('purnimanta');
   const [data, setData] = useState<PanchangData | null>(null);
   const [festivals, setFestivals] = useState<Array<{ slug: string; name: string; description: string }>>([]);
   const [loading, setLoading] = useState(true);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    try {
+      const savedCity = localStorage.getItem('nd_city');
+      const savedTrad = localStorage.getItem('nd_panchang_tradition');
+      if (savedCity && CITY_PRESETS.some((c) => c.name === savedCity)) setCity(savedCity);
+      if (savedTrad === 'amanta' || savedTrad === 'purnimanta') setTradition(savedTrad);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('nd_city', city);
+      localStorage.setItem('nd_panchang_tradition', tradition);
+    } catch {
+      // ignore
+    }
     const load = async () => {
       setLoading(true);
       try {
@@ -44,7 +68,38 @@ export default function PanchangPage() {
       }
     };
     load();
-  }, [date, city]);
+  }, [date, city, tradition]);
+
+  const detectNearestCity = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoMsg('Geolocation is unavailable on this browser.');
+      return;
+    }
+    setGeoMsg('Detecting location…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        let best = CITY_PRESETS[0]!;
+        let bestDist = Infinity;
+        for (const c of CITY_PRESETS) {
+          const d = Math.hypot(c.latitude - latitude, c.longitude - longitude);
+          if (d < bestDist) {
+            bestDist = d;
+            best = c;
+          }
+        }
+        setCity(best.name);
+        setGeoMsg(`Selected nearest city: ${best.name}`);
+        setTimeout(() => setGeoMsg(null), 3500);
+      },
+      () => {
+        setGeoMsg('Location permission declined. Please select a city manually.');
+        setTimeout(() => setGeoMsg(null), 3500);
+      }
+    );
+  };
+
+  const monthLabel = tradition === 'amanta' ? data?.amantaMonth : data?.purnimantaMonth;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -52,7 +107,7 @@ export default function PanchangPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Daily Panchang</p>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold">Vedic Astronomical Almanac</h1>
         <p className="text-sm text-text-secondary">
-          Computed for your selected location and local timezone using Jean Meeus solar/lunar ephemeris and Lahiri Ayanamsa.
+          Computed for your saved city and timezone using Jean Meeus solar/lunar ephemeris and Lahiri Ayanamsa.
         </p>
       </div>
 
@@ -70,6 +125,13 @@ export default function PanchangPage() {
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          onClick={detectNearestCity}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-xs hover:border-accent-gold"
+        >
+          <LocateFixed className="w-3.5 h-3.5 text-accent-primary" /> Detect City
+        </button>
         <label className="flex items-center gap-2 text-xs text-text-muted">
           <Calendar className="w-4 h-4 text-accent-gold" />
           <input
@@ -80,21 +142,42 @@ export default function PanchangPage() {
             className="px-3 py-2 rounded-lg border border-border-subtle bg-bg-surface text-sm text-text-primary"
           />
         </label>
+        <div className="inline-flex rounded-lg border border-border-subtle overflow-hidden text-xs ml-auto">
+          <button
+            type="button"
+            onClick={() => setTradition('purnimanta')}
+            className={`px-3 py-1.5 ${tradition === 'purnimanta' ? 'bg-accent-primary text-parchment font-medium' : 'bg-bg-surface text-text-secondary'}`}
+          >
+            Purnimanta
+          </button>
+          <button
+            type="button"
+            onClick={() => setTradition('amanta')}
+            className={`px-3 py-1.5 ${tradition === 'amanta' ? 'bg-accent-primary text-parchment font-medium' : 'bg-bg-surface text-text-secondary'}`}
+          >
+            Amanta
+          </button>
+        </div>
       </div>
+
+      {geoMsg && <p role="status" className="text-xs text-accent-sandalwood">{geoMsg}</p>}
 
       {loading || !data ? (
         <div className="h-64 rounded-2xl border border-border-subtle bg-bg-surface animate-pulse" />
       ) : (
         <div className="space-y-5">
-          {data.specialObservances.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {data.specialObservances.map((obs) => (
-                <span key={obs} className="px-3 py-1 rounded-full bg-accent-primary/10 border border-accent-primary/30 text-accent-primary text-xs font-medium">
-                  {obs}
-                </span>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {monthLabel && (
+              <span className="px-3 py-1 rounded-full bg-bg-surface border border-border-subtle text-xs font-medium">
+                {monthLabel} ({tradition === 'amanta' ? 'Amanta' : 'Purnimanta'})
+              </span>
+            )}
+            {data.specialObservances.map((obs) => (
+              <span key={obs} className="px-3 py-1 rounded-full bg-accent-primary/10 border border-accent-primary/30 text-accent-primary text-xs font-medium">
+                {obs}
+              </span>
+            ))}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[
@@ -102,12 +185,15 @@ export default function PanchangPage() {
               { label: 'Nakshatra', value: data.nakshatra, sub: 'Lunar Mansion' },
               { label: 'Yoga', value: data.yoga, sub: 'Luni-Solar Combination' },
               { label: 'Karana', value: data.karana, sub: 'Half-Tithi' },
-              { label: 'Rahu Kaal', value: data.rahuKaal, sub: 'Avoid new beginnings' },
+              { label: 'Brahma Muhurta', value: data.brahmaMuhurta || '—', sub: 'Auspicious dawn meditation' },
               { label: 'Abhijit Muhurat', value: data.abhijitMuhurat, sub: 'Auspicious midday window' },
+              { label: 'Rahu Kaal', value: data.rahuKaal, sub: 'Avoid new beginnings' },
+              { label: 'Gulika Kaal', value: data.gulikaKaal || '—', sub: 'Daily planetary period' },
+              { label: 'Yamaganda', value: data.yamaganda || '—', sub: 'Avoid major launches' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-border-subtle bg-bg-elevated p-5 space-y-1">
                 <span className="text-[11px] uppercase tracking-wider text-text-muted">{item.label}</span>
-                <p className="font-display text-2xl font-semibold text-text-primary">{item.value}</p>
+                <p className="font-display text-xl font-semibold text-text-primary">{item.value}</p>
                 <p className="text-xs text-text-secondary">{item.sub}</p>
               </div>
             ))}

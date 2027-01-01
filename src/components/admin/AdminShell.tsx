@@ -37,51 +37,51 @@ const NAV_GROUPS = [
   {
     label: 'Overview',
     items: [
-      { href: '/superadmin', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/superadmin/audit', label: 'Activity & Audit', icon: Activity },
+      { href: '/superadmin', label: 'Dashboard', icon: LayoutDashboard, perm: undefined as string | undefined },
+      { href: '/api/health', label: 'Platform Health (JSON)', icon: Activity, perm: undefined as string | undefined },
     ],
   },
   {
     label: 'Content Management',
     items: [
-      { href: '/superadmin/scriptures', label: 'Scriptures', icon: BookOpen },
-      { href: '/superadmin/pujas', label: 'Puja Guides', icon: Flame },
+      { href: '/superadmin/scriptures', label: 'Scriptures', icon: BookOpen, perm: 'scriptures.read' },
+      { href: '/superadmin/pujas', label: 'Puja Guides', icon: Flame, perm: 'pujas.manage' },
     ],
   },
   {
     label: 'User Management',
     items: [
-      { href: '/superadmin/users', label: 'Users', icon: Users },
+      { href: '/superadmin/users', label: 'Users', icon: Users, perm: 'users.read' },
     ],
   },
   {
     label: 'Spiritual Features',
     items: [
-      { href: '/superadmin/playlists', label: 'Playlists & Routines', icon: ListMusic },
-      { href: '/superadmin/panchang', label: 'Panchang & Festivals', icon: Calendar },
-      { href: '/superadmin/reminders', label: 'Reminders', icon: Bell },
+      { href: '/superadmin/playlists', label: 'Playlists & Routines', icon: ListMusic, perm: 'playlists.read' },
+      { href: '/superadmin/panchang', label: 'Panchang & Festivals', icon: Calendar, perm: 'panchang.manage' },
+      { href: '/superadmin/reminders', label: 'Reminders', icon: Bell, perm: 'reminders.manage' },
     ],
   },
   {
     label: 'AI Management',
     items: [
-      { href: '/superadmin/ai/conversations', label: 'Conversations', icon: MessageSquare },
-      { href: '/superadmin/ai/providers', label: 'AI Providers', icon: Cpu },
-      { href: '/superadmin/ai/mcp', label: 'MCP Registry', icon: Server },
+      { href: '/superadmin/ai/conversations', label: 'Conversations', icon: MessageSquare, perm: 'conversations.read' },
+      { href: '/superadmin/ai/providers', label: 'AI Providers', icon: Cpu, perm: 'ai.configure' },
+      { href: '/superadmin/ai/mcp', label: 'MCP Registry', icon: Server, perm: 'mcp.manage' },
     ],
   },
   {
     label: 'Data Operations',
     items: [
-      { href: '/superadmin/bulk', label: 'Bulk CRUD & Jobs', icon: Database },
+      { href: '/superadmin/bulk', label: 'Bulk CRUD & Jobs', icon: Database, perm: 'bulk.execute' },
     ],
   },
   {
     label: 'Security & Settings',
     items: [
-      { href: '/superadmin/security', label: 'RBAC & Sessions', icon: Shield },
-      { href: '/superadmin/audit', label: 'Audit Logs', icon: FileSearch },
-      { href: '/superadmin/settings', label: 'Platform Settings', icon: Settings },
+      { href: '/superadmin/security', label: 'RBAC & Sessions', icon: Shield, perm: 'roles.manage' },
+      { href: '/superadmin/audit', label: 'Audit Logs', icon: FileSearch, perm: 'audit.read' },
+      { href: '/superadmin/settings', label: 'Platform Settings', icon: Settings, perm: 'settings.manage' },
     ],
   },
 ];
@@ -106,7 +106,11 @@ export default function AdminShell({
 
   const filteredGroups = NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => i.label.toLowerCase().includes(navSearch.toLowerCase())),
+    items: g.items.filter(
+      (i) =>
+        (!i.perm || admin.permissions.includes(i.perm)) &&
+        i.label.toLowerCase().includes(navSearch.toLowerCase())
+    ),
   })).filter((g) => g.items.length > 0);
 
   const sidebarContent = (

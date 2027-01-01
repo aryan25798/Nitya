@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
+import { CalendarPlus, Sparkles } from 'lucide-react';
+import { buildFestivalPrepIcs, downloadIcsFile } from '@/lib/reminders/ics';
 
 interface Festival {
   id: string;
@@ -28,12 +29,46 @@ export default function FestivalsPage() {
       .catch(() => setItems([]));
   }, [category]);
 
+  const today = new Date().toISOString().slice(0, 10);
+  const nextUp = items.find((f) => f.festival_date >= today);
+
+  const exportFestivalCalendar = (f: Festival) => {
+    const ics = buildFestivalPrepIcs({
+      name: f.name,
+      festivalDate: f.festival_date,
+      description: `${f.description}${f.observance_notes ? ` | Prep: ${f.observance_notes}` : ''}`,
+    });
+    downloadIcsFile(`nityadham-${f.slug}.ics`, ics);
+  };
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <p className="text-xs uppercase tracking-[0.2em] text-accent-sandalwood">Sacred Calendar</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Festivals, Ekadashi & Vrats</h1>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">Festivals, Ekadashi &amp; Vrats</h1>
+        <p className="text-sm text-text-secondary">
+          Includes T-1 day calendar preparation alerts (.ics) so you can gather samagri in advance.
+        </p>
       </div>
+
+      {nextUp && (
+        <section className="rounded-2xl border border-accent-gold/50 bg-bg-surface p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-xs uppercase tracking-wider text-accent-saffron font-medium">
+              Next Observance • {nextUp.festival_date}
+            </span>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold">{nextUp.name}</h2>
+            <p className="text-xs text-text-secondary max-w-xl">{nextUp.description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => exportFestivalCalendar(nextUp)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-accent-primary text-parchment text-xs font-medium shrink-0"
+          >
+            <CalendarPlus className="w-4 h-4" /> Add T-1 Prep Alert (.ics)
+          </button>
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {['all', 'festival', 'ekadashi', 'purnima', 'jayanti', 'pradosh'].map((c) => (
@@ -68,19 +103,27 @@ export default function FestivalsPage() {
             {f.tithi_name && <p className="text-xs text-text-muted">{f.tithi_name} • {f.deity}</p>}
             <p className="text-sm text-text-secondary font-serif">{f.description}</p>
             {f.observance_notes && <p className="text-xs text-text-muted italic">{f.observance_notes}</p>}
-            {Array.isArray(f.recommended_scripture_slugs) && f.recommended_scripture_slugs.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {f.recommended_scripture_slugs.map((slug) => (
-                  <Link
-                    key={slug}
-                    href={`/reader/${slug}`}
-                    className="text-[11px] px-2.5 py-1 rounded-full border border-border-subtle bg-bg-surface hover:border-accent-gold capitalize"
-                  >
-                    {slug.replace(/-/g, ' ')} →
-                  </Link>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {Array.isArray(f.recommended_scripture_slugs) &&
+                  f.recommended_scripture_slugs.map((slug) => (
+                    <Link
+                      key={slug}
+                      href={`/reader/${slug}`}
+                      className="text-[11px] px-2.5 py-1 rounded-full border border-border-subtle bg-bg-surface hover:border-accent-gold capitalize"
+                    >
+                      {slug.replace(/-/g, ' ')} →
+                    </Link>
+                  ))}
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => exportFestivalCalendar(f)}
+                className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border border-border-subtle bg-bg-surface hover:border-accent-gold"
+              >
+                <CalendarPlus className="w-3 h-3 text-accent-primary" /> .ics
+              </button>
+            </div>
           </article>
         ))}
       </div>

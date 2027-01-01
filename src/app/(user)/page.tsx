@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { BookOpen, Calendar, CircleDot, Compass, Flame, ListMusic, Sparkles, Sun } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
 import { calculatePanchang } from '@/lib/panchang/calculator';
+import PraharHomeStrip from '@/components/user/PraharHomeStrip';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export default async function UserHomePage() {
   const today = new Date().toISOString().slice(0, 10);
@@ -53,9 +54,7 @@ export default async function UserHomePage() {
       <section className="rounded-2xl border border-border-subtle bg-bg-elevated p-6 sm:p-10 shadow-sanctuary">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
-            <p className="text-xs uppercase tracking-[0.22em] text-accent-sandalwood font-medium">
-              शुभ प्रभात • Digital Pooja Ghar
-            </p>
+            <PraharHomeStrip />
             <h1 className="font-display text-3xl sm:text-5xl font-semibold text-text-primary leading-tight">
               A quiet sanctuary for sacred reading, daily prayer, and mindful devotion.
             </h1>

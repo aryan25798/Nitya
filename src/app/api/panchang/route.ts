@@ -68,9 +68,16 @@ export async function GET(req: Request) {
     [date]
   );
 
-  return NextResponse.json({
-    panchang: result,
-    festivals: festRes.rows,
-    cities: CITY_PRESETS,
-  });
+  return NextResponse.json(
+    {
+      panchang: result,
+      festivals: festRes.rows,
+      cities: CITY_PRESETS,
+    },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+      },
+    }
+  );
 }

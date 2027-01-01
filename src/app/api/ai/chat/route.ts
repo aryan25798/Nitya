@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getUserSession } from '@/lib/security/session';
 import { newId } from '@/lib/security/password';
 import { checkRateLimitAsync, getClientIp } from '@/lib/security/rate-limit';
-import { ConversationAccessError, runCompanionTurn } from '@/lib/ai/orchestrator';
+import { ConversationAccessError, DailyQuotaError, runCompanionTurn } from '@/lib/ai/orchestrator';
 import { sanitizeGuestSessionId } from '@/lib/security/sanitize';
 
 const ChatSchema = z.object({
@@ -82,6 +82,9 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof ConversationAccessError) {
       return NextResponse.json({ error: 'Conversation not found or access denied' }, { status: 403 });
+    }
+    if (err instanceof DailyQuotaError) {
+      return NextResponse.json({ error: err.message }, { status: 429 });
     }
     return NextResponse.json(
       { error: 'AI Companion is temporarily unavailable. Please try again.' },
