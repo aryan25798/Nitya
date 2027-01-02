@@ -50,16 +50,20 @@ export default function LanguageSelector({
               role="radio"
               aria-checked={selected}
               onClick={() => handleSelect(code)}
-              className={`text-left rounded-xl border px-3.5 py-2.5 transition-colors ${
-                selected
-                  ? 'border-accent-primary bg-accent-primary/10 text-text-primary shadow-sm'
-                  : 'border-border-subtle bg-bg-page hover:border-accent-gold text-text-secondary'
+              className={`text-left rounded-xl border px-3.5 py-3 min-h-[48px] transition-colors ${
+                dark
+                  ? selected
+                    ? 'border-[#d4a853] bg-[#d4a853]/18 text-[#f5efe6] shadow-sm'
+                    : 'border-white/15 bg-white/[0.04] hover:border-[#d4a853]/60 text-[#d6c8b6]'
+                  : selected
+                    ? 'border-accent-primary bg-accent-primary/10 text-text-primary shadow-sm'
+                    : 'border-border-subtle bg-bg-page hover:border-accent-gold text-text-secondary'
               }`}
             >
-              <span className="block text-sm font-semibold text-text-primary leading-snug">
+              <span className={`block text-sm font-semibold leading-snug ${dark ? 'text-[#f5efe6]' : 'text-text-primary'}`}>
                 {meta.displayLabel}
               </span>
-              <span className="block text-[11px] text-text-muted mt-0.5 leading-snug">
+              <span className={`block text-[11px] mt-0.5 leading-snug ${dark ? 'text-[#b9a894]' : 'text-text-muted'}`}>
                 {meta.description}
               </span>
             </button>
@@ -71,7 +75,7 @@ export default function LanguageSelector({
 
   return (
     <div
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 min-h-[36px] ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 min-h-[40px] sm:min-h-[36px] ${
         dark
           ? 'border-slate-700 bg-slate-900 text-slate-200'
           : 'border-border-subtle bg-bg-surface/80 text-text-secondary'

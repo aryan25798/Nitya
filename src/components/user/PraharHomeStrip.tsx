@@ -86,10 +86,10 @@ export default function PraharHomeStrip() {
       </div>
 
       {/* Card-Free Inline Sadhana Status Bar */}
-      <div className="border-y border-border-subtle/80 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+      <div className="border-y border-border-subtle/80 py-2 flex items-center gap-x-4 gap-y-1.5 overflow-x-auto no-scrollbar sm:flex-wrap text-xs">
         <Link
           href={lastRead ? `/reader/${lastRead.scriptureSlug}` : `/reader/${weekdayRec.slug}`}
-          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors min-w-0"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors whitespace-nowrap min-h-[36px] shrink-0"
         >
           <BookOpen className="w-3.5 h-3.5 text-accent-primary shrink-0" />
           <span className="truncate">
@@ -104,7 +104,7 @@ export default function PraharHomeStrip() {
 
         <Link
           href="/japamala"
-          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
         >
           <CircleDot className="w-3.5 h-3.5 text-accent-saffron shrink-0" />
           <span>
@@ -117,7 +117,7 @@ export default function PraharHomeStrip() {
 
         <Link
           href="/nitya"
-          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors"
+          className="inline-flex items-center gap-2 text-text-secondary hover:text-accent-primary transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
         >
           {routineCount > 0 ? (
             <Flame className="w-3.5 h-3.5 text-accent-gold shrink-0" />

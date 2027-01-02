@@ -9,24 +9,82 @@ import { buildPaginatedResponse, parsePaginationParams } from '@/lib/db/paginati
 
 const ALLOWED_SORTS = ['updated_desc', 'title_asc', 'title_desc', 'verses_desc', 'status_asc'] as const;
 
+const VALID_CATEGORIES = [
+  'chalisa', 'stotram', 'suktam', 'aarti', 'mantra', 'upanishads',
+  'bhagavad_gita', 'ramayana', 'mahabharata', 'vrat_katha', 'puja_vidhi',
+  'festival', 'other',
+] as const;
+
+const AUDIO_EXT_RE = /\.(mp3|m4a|wav|ogg|opus|aac)(\?.*)?$/i;
+
+function slugifyTitle(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120);
+}
+
+function splitRawPrayerText(raw: string): Array<{ verseNumber: number; originalText: string }> {
+  const blocks = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter((b) => b.length > 0);
+  return blocks.map((text, idx) => ({ verseNumber: idx + 1, originalText: text }));
+}
+
+const VerseInputSchema = z.object({
+  verseNumber: z.number().int().min(1).max(10000),
+  sectionTitle: z.string().max(160).optional(),
+  originalText: z.string().min(1).max(20000),
+  iast: z.string().max(20000).optional(),
+  meaningEn: z.string().max(20000).optional(),
+  meaningHi: z.string().max(20000).optional(),
+  meaningHinglish: z.string().max(20000).optional(),
+  meaningSa: z.string().max(20000).optional(),
+  provenance: z.enum(['traditional_verified', 'editorial_reviewed', 'ai_assisted']).default('editorial_reviewed'),
+});
+
+const AudioInputSchema = z.object({
+  title: z.string().min(1).max(200),
+  audioUrl: z.string().url().refine((u) => {
+    try {
+      const p = new URL(u);
+      return p.protocol === 'https:' && !p.username && !p.password && AUDIO_EXT_RE.test(p.pathname);
+    } catch {
+      return false;
+    }
+  }, 'Audio URL must be a valid HTTPS link ending in .mp3, .m4a, .wav, .ogg, .opus, or .aac'),
+  artistOrReciter: z.string().max(160).optional(),
+  durationSeconds: z.number().int().min(0).max(86400).default(0),
+  licenseType: z.string().max(160).default('Public Domain / Licensed'),
+  attribution: z.string().max(400).optional(),
+});
+
 const CreateScriptureSchema = z.object({
-  slug: z.string().min(2).max(120).regex(/^[a-z0-9-]+$/),
-  title: z.string().min(2).max(200),
+  slug: z.string().max(120).optional(),
+  title: z.string().min(2, 'Title must be at least 2 characters').max(200),
   subtitle: z.string().max(300).optional(),
-  category: z.enum([
-    'chalisa', 'stotram', 'suktam', 'aarti', 'mantra', 'upanishads',
-    'bhagavad_gita', 'ramayana', 'mahabharata', 'vrat_katha', 'puja_vidhi',
-    'festival', 'other',
-  ]),
+  category: z.enum(VALID_CATEGORIES),
   deity: z.string().max(120).optional(),
   originalLanguage: z.string().min(2).max(60).default('Sanskrit'),
-  primaryScript: z.string().default('Devanagari'),
-  summary: z.string().max(2000).optional(),
-  copyrightInfo: z.string().default('Public Domain / Traditional Heritage'),
+  primaryScript: z.string().min(2).max(60).default('Devanagari'),
+  summary: z.string().max(4000).optional(),
+  copyrightInfo: z.string().max(300).default('Public Domain / Traditional Heritage'),
+  sourceName: z.string().max(200).optional(),
   durationMinutes: z.number().int().min(1).max(300).default(5),
   isFeatured: z.boolean().default(false),
   verificationStatus: z.enum(['draft', 'pending_review', 'verified', 'published', 'archived', 'rejected']).default('draft'),
   publicationStatus: z.enum(['draft', 'published', 'archived']).default('draft'),
+  searchAliases: z.array(z.string().min(1).max(120)).max(30).optional(),
+  originalText: z.string().max(200000).optional(),
+  verses: z.array(VerseInputSchema).max(1000).optional(),
+  audioAsset: AudioInputSchema.optional(),
 });
 
 export async function GET(req: Request) {
@@ -90,7 +148,6 @@ export async function GET(req: Request) {
 
   const countRes = await db.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM scriptures s WHERE ${where}`, params);
 
-  // Pre-aggregated CTEs replace 6 correlated subqueries per scripture row
   params.push(pageSize, offset);
   const rowsRes = await db.query(
     `WITH verse_stats AS (
@@ -108,6 +165,11 @@ export async function GET(req: Request) {
        FROM translations t
        JOIN scripture_verses v ON v.id = t.verse_id
        GROUP BY v.scripture_id
+     ),
+     audio_stats AS (
+       SELECT scripture_id, COUNT(*)::int AS audio_count
+       FROM audio_assets
+       GROUP BY scripture_id
      )
      SELECT s.id, s.slug, s.title, s.subtitle, s.category, s.deity, s.original_language,
             s.primary_script, s.summary, s.copyright_info, s.verification_status,
@@ -118,10 +180,12 @@ export async function GET(req: Request) {
             COALESCE(ts.trans_hi, 0) AS trans_hi,
             COALESCE(ts.trans_hinglish, 0) AS trans_hinglish,
             COALESCE(ts.trans_sa, 0) AS trans_sa,
-            COALESCE(ts.ai_assisted_count, 0) AS ai_assisted_count
+            COALESCE(ts.ai_assisted_count, 0) AS ai_assisted_count,
+            COALESCE(au.audio_count, 0) AS audio_count
      FROM scriptures s
      LEFT JOIN verse_stats vs ON vs.scripture_id = s.id
      LEFT JOIN trans_stats ts ON ts.scripture_id = s.id
+     LEFT JOIN audio_stats au ON au.scripture_id = s.id
      WHERE ${where}
      ORDER BY ${orderBy}
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -145,51 +209,233 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = CreateScriptureSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid scripture data', details: parsed.error.flatten() }, { status: 400 });
+    const fieldErrors = parsed.error.flatten().fieldErrors;
+    const firstMsg = Object.entries(fieldErrors)
+      .map(([k, v]) => `${k}: ${(v ?? []).join(', ')}`)
+      .filter(Boolean)
+      .join(' | ');
+    return NextResponse.json(
+      { error: firstMsg || 'Invalid scripture data', fieldErrors, details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const d = parsed.data;
+  // Require publish permission if creating directly as published
+  if (d.publicationStatus === 'published' || d.verificationStatus === 'published') {
+    const pubAuth = await requireAdmin('scriptures.publish');
+    if (!pubAuth.ok) return pubAuth.response;
+  }
+
+  // Normalize or auto-generate a valid kebab-case slug from title
+  const normalizedSlug = d.slug?.trim() ? slugifyTitle(d.slug) : slugifyTitle(d.title);
+  if (!normalizedSlug || normalizedSlug.length < 2) {
+    return NextResponse.json(
+      {
+        error: 'Could not derive a valid URL slug. Provide a slug using lowercase letters, numbers, and hyphens.',
+        fieldErrors: { slug: ['Use lowercase letters, numbers, and hyphens (min 2 chars).'] },
+      },
+      { status: 400 }
+    );
   }
 
   const db = getDb();
   const id = newId();
-  const dup = await db.query('SELECT id FROM scriptures WHERE slug = $1 LIMIT 1', [parsed.data.slug]);
-  if (dup.rows.length > 0) {
-    return NextResponse.json({ error: 'A scripture with this slug already exists' }, { status: 409 });
+
+  // Resolve verses from explicit array OR raw originalText
+  const versesToInsert =
+    d.verses && d.verses.length > 0
+      ? d.verses
+      : d.originalText?.trim()
+        ? splitRawPrayerText(d.originalText).map((v) => ({
+            verseNumber: v.verseNumber,
+            originalText: v.originalText,
+            sectionTitle: undefined,
+            iast: undefined,
+            meaningEn: undefined,
+            meaningHi: undefined,
+            meaningHinglish: undefined,
+            meaningSa: undefined,
+            provenance: 'editorial_reviewed' as const,
+          }))
+        : [];
+
+  // Duplicate verse number guard before starting transaction
+  const seenVerseNums = new Set<number>();
+  for (const v of versesToInsert) {
+    if (seenVerseNums.has(v.verseNumber)) {
+      return NextResponse.json(
+        { error: `Duplicate verse number #${v.verseNumber} in submitted prayer content.` },
+        { status: 400 }
+      );
+    }
+    seenVerseNums.add(v.verseNumber);
   }
 
-  await db.query(
-    `INSERT INTO scriptures (
-      id, slug, title, subtitle, category, deity, original_language, primary_script,
-      summary, copyright_info, duration_minutes, is_featured, verification_status,
-      publication_status, created_by_admin_id
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-    [
-      id,
-      parsed.data.slug,
-      parsed.data.title,
-      parsed.data.subtitle ?? null,
-      parsed.data.category,
-      parsed.data.deity ?? null,
-      parsed.data.originalLanguage,
-      parsed.data.primaryScript,
-      parsed.data.summary ?? null,
-      parsed.data.copyrightInfo,
-      parsed.data.durationMinutes,
-      parsed.data.isFeatured,
-      parsed.data.verificationStatus,
-      parsed.data.publicationStatus,
-      auth.admin.adminId,
-    ]
+  const aliases = Array.from(
+    new Set([d.title, ...(d.searchAliases ?? [])].map((s) => s.trim()).filter(Boolean))
   );
 
-  await writeAuditLog({
-    actorType: 'admin',
-    actorId: auth.admin.adminId,
-    actorEmail: auth.admin.email,
-    action: 'scripture.create',
-    targetEntity: 'scriptures',
-    targetId: id,
-    result: 'success',
-    metadata: { slug: parsed.data.slug, title: parsed.data.title },
-  });
+  try {
+    let insertedVerseCount = 0;
+    let insertedAudioCount = 0;
 
-  return NextResponse.json({ id, ok: true }, { status: 201 });
+    await db.transaction(async (tx) => {
+      let sourceId: string | null = null;
+      if (d.sourceName?.trim()) {
+        const cleanSource = d.sourceName.trim();
+        const existingSource = await tx.query<{ id: string }>(
+          'SELECT id FROM content_sources WHERE LOWER(name) = LOWER($1) LIMIT 1',
+          [cleanSource]
+        );
+        if (existingSource.rows[0]) {
+          sourceId = existingSource.rows[0].id;
+        } else {
+          sourceId = newId();
+          await tx.query(
+            `INSERT INTO content_sources (id, name, license_type) VALUES ($1,$2,$3)`,
+            [sourceId, cleanSource, d.copyrightInfo || 'Public Domain / Traditional Heritage']
+          );
+        }
+      }
+
+      await tx.query(
+        `INSERT INTO scriptures (
+          id, slug, title, subtitle, category, deity, original_language, primary_script,
+          summary, source_id, copyright_info, duration_minutes, is_featured,
+          verification_status, publication_status, search_aliases, created_by_admin_id
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17)`,
+        [
+          id,
+          normalizedSlug,
+          d.title.trim(),
+          d.subtitle?.trim() || null,
+          d.category,
+          d.deity?.trim() || null,
+          d.originalLanguage.trim(),
+          d.primaryScript.trim(),
+          d.summary?.trim() || null,
+          sourceId,
+          d.copyrightInfo.trim(),
+          d.durationMinutes,
+          d.isFeatured,
+          d.verificationStatus,
+          d.publicationStatus,
+          JSON.stringify(aliases),
+          auth.admin.adminId,
+        ]
+      );
+
+      for (const v of versesToInsert) {
+        const verseId = newId();
+        await tx.query(
+          `INSERT INTO scripture_verses (id, scripture_id, verse_number, section_title, original_text, provenance)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [verseId, id, v.verseNumber, v.sectionTitle?.trim() || null, v.originalText, v.provenance]
+        );
+        insertedVerseCount++;
+
+        if (v.iast?.trim()) {
+          await tx.query(
+            `INSERT INTO transliterations (id, verse_id, script_code, transliterated_text, standard, is_verified)
+             VALUES ($1,$2,'latin_iast',$3,'IAST',TRUE)`,
+            [newId(), verseId, v.iast.trim()]
+          );
+        }
+
+        const trEntries: Array<[string, string | undefined]> = [
+          ['en', v.meaningEn],
+          ['hi', v.meaningHi],
+          ['hinglish', v.meaningHinglish],
+          ['sa', v.meaningSa],
+        ];
+        for (const [langCode, text] of trEntries) {
+          if (!text?.trim()) continue;
+          await tx.query(
+            `INSERT INTO translations (id, verse_id, language_code, full_meaning, provenance, source_id)
+             VALUES ($1,$2,$3,$4,$5,$6)`,
+            [newId(), verseId, langCode, text.trim(), v.provenance, sourceId]
+          );
+        }
+      }
+
+      if (d.audioAsset) {
+        await tx.query(
+          `INSERT INTO audio_assets (id, scripture_id, title, artist_or_reciter, audio_url, duration_seconds, license_type, attribution, is_active)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE)`,
+          [
+            newId(),
+            id,
+            d.audioAsset.title.trim(),
+            d.audioAsset.artistOrReciter?.trim() || null,
+            d.audioAsset.audioUrl.trim(),
+            d.audioAsset.durationSeconds,
+            d.audioAsset.licenseType.trim(),
+            d.audioAsset.attribution?.trim() || null,
+          ]
+        );
+        insertedAudioCount = 1;
+      }
+
+      await tx.query(
+        `INSERT INTO content_verification_records (id, scripture_id, previous_status, new_status, reviewer_admin_id, notes)
+         VALUES ($1,$2,NULL,$3,$4,'Created via Superadmin Portal')`,
+        [newId(), id, d.verificationStatus, auth.admin.adminId]
+      );
+    });
+
+    await writeAuditLog({
+      actorType: 'admin',
+      actorId: auth.admin.adminId,
+      actorEmail: auth.admin.email,
+      action: 'scripture.create',
+      targetEntity: 'scriptures',
+      targetId: id,
+      result: 'success',
+      metadata: {
+        slug: normalizedSlug,
+        title: d.title,
+        publicationStatus: d.publicationStatus,
+        verseCount: insertedVerseCount,
+        audioCount: insertedAudioCount,
+      },
+    });
+
+    return NextResponse.json(
+      {
+        id,
+        slug: normalizedSlug,
+        ok: true,
+        verseCount: insertedVerseCount,
+        audioCount: insertedAudioCount,
+        scripture: {
+          id,
+          slug: normalizedSlug,
+          title: d.title.trim(),
+          category: d.category,
+          publication_status: d.publicationStatus,
+          verification_status: d.verificationStatus,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    const pgErr = err as { code?: string; message?: string };
+    if (pgErr.code === '23505') {
+      return NextResponse.json(
+        { error: `A scripture with slug '${normalizedSlug}' already exists.` },
+        { status: 409 }
+      );
+    }
+    if (pgErr.code === '23514') {
+      return NextResponse.json(
+        { error: 'Submitted field violated a database validation constraint.' },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(
+      { error: 'Database transaction failed; no partial prayer record was created.' },
+      { status: 500 }
+    );
+  }
 }

@@ -66,6 +66,63 @@ export async function POST(req: Request) {
 
   try {
     const effectiveLanguage = parsed.data.language ?? user.aiLanguage ?? user.preferredLanguage ?? 'en';
+
+    // True live SSE streaming: opens stream immediately & emits tokens as provider yields them
+    if (parsed.data.stream) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            const result = await runCompanionTurn({
+              conversationId: parsed.data.conversationId,
+              message: parsed.data.message,
+              language: effectiveLanguage,
+              contextScriptureSlug: parsed.data.contextScriptureSlug,
+              contextVerseNumber: parsed.data.contextVerseNumber,
+              pageContext: parsed.data.pageContext,
+              actor,
+              signal: req.signal,
+              onTextDelta: (delta) => {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ type: 'text', delta })}\n\n`)
+                );
+              },
+            });
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  type: 'meta',
+                  conversationId: result.conversationId,
+                  references: result.references,
+                })}\n\n`
+              )
+            );
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          } catch (err) {
+            const msg =
+              err instanceof DailyQuotaError
+                ? err.message
+                : err instanceof ConversationAccessError
+                  ? 'Conversation not found or access denied'
+                  : 'The Spiritual Companion is momentarily unavailable. Please try again.';
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ type: 'text', delta: msg })}\n\n`)
+            );
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          } finally {
+            controller.close();
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        },
+      });
+    }
+
     const result = await runCompanionTurn({
       conversationId: parsed.data.conversationId,
       message: parsed.data.message,
@@ -78,36 +135,6 @@ export async function POST(req: Request) {
     });
 
     // Public response NEVER includes raw toolResults, MCP tool names, or internal execution logs!
-    if (parsed.data.stream) {
-      const encoder = new TextEncoder();
-      const stream = new ReadableStream({
-        start(controller) {
-          const words = result.content.split(/(\s+)/);
-          for (const w of words) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'text', delta: w })}\n\n`));
-          }
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({
-                type: 'meta',
-                conversationId: result.conversationId,
-                references: result.references,
-              })}\n\n`
-            )
-          );
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-          controller.close();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-        },
-      });
-    }
-
     return NextResponse.json({
       conversationId: result.conversationId,
       blocked: result.blocked,

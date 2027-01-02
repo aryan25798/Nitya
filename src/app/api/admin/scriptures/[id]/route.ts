@@ -156,8 +156,29 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
   if (!auth.ok) return auth.response;
   const { id } = await context.params;
   if (!isValidUuid(id)) return NextResponse.json({ error: 'Invalid scripture identifier' }, { status: 400 });
+
   const db = getDb();
-  await db.query('DELETE FROM scriptures WHERE id = $1', [id]);
+  const existing = await db.query<{ id: string; slug: string; title: string }>(
+    'SELECT id, slug, title FROM scriptures WHERE id = $1 LIMIT 1',
+    [id]
+  );
+  const target = existing.rows[0];
+  if (!target) return NextResponse.json({ error: 'Scripture not found' }, { status: 404 });
+
+  let preservedNityaSnapshots = 0;
+  await db.transaction(async (tx) => {
+    // Preserve user Personal Nitya snapshots while detaching the deleted canonical slug
+    const detached = await tx.query<{ id: string }>(
+      `UPDATE nitya_entries SET scripture_slug = NULL, updated_at = NOW()
+       WHERE scripture_slug = $1
+       RETURNING id`,
+      [target.slug]
+    );
+    preservedNityaSnapshots = detached.rows.length;
+
+    await tx.query('DELETE FROM scriptures WHERE id = $1', [id]);
+  });
+
   await writeAuditLog({
     actorType: 'admin',
     actorId: auth.admin.adminId,
@@ -166,6 +187,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     targetEntity: 'scriptures',
     targetId: id,
     result: 'success',
+    metadata: { slug: target.slug, title: target.title, preservedNityaSnapshots },
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, deletedId: id, preservedNityaSnapshots });
 }

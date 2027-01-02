@@ -143,14 +143,14 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
         </div>
 
         {/* Underline Personal Sankalpa Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-2xl pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 max-w-2xl pt-2">
           <input
             type="text"
             aria-label="Your name for Sankalpa"
             placeholder="Your Name (optional)"
             value={devoteeName}
             onChange={(e) => setDevoteeName(e.target.value)}
-            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
+            className="min-h-[44px] py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-base sm:text-xs focus:outline-none"
           />
           <input
             type="text"
@@ -158,7 +158,7 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
             placeholder="City (optional)"
             value={sankalpaCity}
             onChange={(e) => setSankalpaCity(e.target.value)}
-            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
+            className="min-h-[44px] py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-base sm:text-xs focus:outline-none"
           />
           <input
             type="text"
@@ -166,7 +166,7 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
             placeholder="Intention (e.g. family peace)"
             value={sankalpaWish}
             onChange={(e) => setSankalpaWish(e.target.value)}
-            className="py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-xs focus:outline-none"
+            className="min-h-[44px] py-2 bg-transparent border-b border-border-strong focus:border-accent-primary text-base sm:text-xs focus:outline-none"
           />
         </div>
       </header>
@@ -227,11 +227,11 @@ export default function PujaDetailPage({ params }: { params: Promise<{ slug: str
                     ~{st.duration_minutes}m
                   </span>
                 </div>
-                <p className="text-sm sm:text-base text-text-secondary font-serif leading-relaxed pl-7">
+                <p className="text-sm sm:text-base text-text-secondary font-serif leading-relaxed pl-0 sm:pl-7">
                   {st.instruction}
                 </p>
                 {st.mantra_text && (
-                  <div className="ml-7 border-l-2 border-accent-gold pl-5 py-2 space-y-1.5 bg-bg-surface/40">
+                  <div className="ml-0 sm:ml-7 border-l-2 border-accent-gold pl-4 sm:pl-5 py-2 space-y-1.5 bg-bg-surface/40">
                     <p className="devanagari-text text-xl text-text-primary">{st.mantra_text}</p>
                     {st.mantra_transliteration && (
                       <p className="text-xs italic font-serif text-text-secondary">

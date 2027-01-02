@@ -63,12 +63,12 @@ export default function PaginationBar({
 
   const isAdmin = variant === 'admin';
   const btnCls = isAdmin
-    ? 'inline-flex items-center justify-center min-w-[32px] h-8 px-2 border border-[#3a3027] bg-[#181411] text-[#cec0af] hover:border-[#d4a853]/70 hover:text-[#f2eae0] disabled:opacity-35 disabled:pointer-events-none transition-colors text-xs'
-    : 'inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-full border border-border-subtle text-text-secondary hover:border-accent-gold hover:text-text-primary disabled:opacity-35 disabled:pointer-events-none transition-colors text-xs';
+    ? 'inline-flex items-center justify-center min-w-[40px] h-10 sm:min-w-[34px] sm:h-8 px-2 border border-[#3a3027] bg-[#181411] text-[#cec0af] hover:border-[#d4a853]/70 hover:text-[#f2eae0] disabled:opacity-35 disabled:pointer-events-none transition-colors text-xs'
+    : 'inline-flex items-center justify-center min-w-[40px] h-10 sm:min-w-[34px] sm:h-8 px-2 rounded-full border border-border-subtle text-text-secondary hover:border-accent-gold hover:text-text-primary disabled:opacity-35 disabled:pointer-events-none transition-colors text-xs';
 
   const selectCls = isAdmin
-    ? 'h-8 px-2 border border-[#3a3027] bg-[#110f0d] text-[#e0d3c2] text-xs focus:outline-none focus:border-[#d4a853]'
-    : 'h-8 px-2 bg-transparent border-b border-border-strong text-text-primary text-xs focus:outline-none focus:border-accent-primary';
+    ? 'h-10 sm:h-8 px-2 border border-[#3a3027] bg-[#110f0d] text-[#e0d3c2] text-sm sm:text-xs focus:outline-none focus:border-[#d4a853]'
+    : 'h-10 sm:h-8 px-2 bg-transparent border-b border-border-strong text-text-primary text-sm sm:text-xs focus:outline-none focus:border-accent-primary';
 
   const rangeText = dict.pagination.showingRange
     .replace('{start}', String(start))
@@ -82,14 +82,14 @@ export default function PaginationBar({
   return (
     <nav
       aria-label="Pagination"
-      className={`flex flex-wrap items-center justify-between gap-3 pt-4 border-t text-xs ${
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t text-xs ${
         isAdmin ? 'border-[#2d2620] text-[#a69684]' : 'border-border-subtle text-text-muted'
       }`}
     >
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center justify-between sm:justify-start gap-3">
         <span className="tabular-nums">{rangeText}</span>
         {onPageSizeChange && (
-          <label className="inline-flex items-center gap-2">
+          <label className="inline-flex items-center gap-2 shrink-0">
             <span className="sr-only sm:not-sr-only">{dict.pagination.perPage}</span>
             <select
               aria-label={dict.pagination.perPage}
@@ -108,7 +108,7 @@ export default function PaginationBar({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between sm:justify-end gap-1.5">
         <button
           type="button"
           className={btnCls}

@@ -95,11 +95,25 @@ export interface NormalizedSearchQuery {
   original: string;
   cleaned: string;
   terms: string[];
+  folded: string;
+}
+
+/**
+ * Normalizes IAST / Roman diacritics (āīūṛśṣṇṭḍṁḥñ) into plain ASCII so queries
+ * like "karmanyevadhikaraste" or "shantakaram" match diacritic transliterations.
+ */
+export function foldIndicTransliteration(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̃’']/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 export function normalizeMultilingualQuery(raw: string): NormalizedSearchQuery {
   const original = raw.trim();
-  if (!original) return { original: '', cleaned: '', terms: [] };
+  if (!original) return { original: '', cleaned: '', terms: [], folded: '' };
 
   const expanded = new Set<string>();
   for (const [pattern, mapped] of TERM_EXPANSIONS) {
@@ -116,9 +130,12 @@ export function normalizeMultilingualQuery(raw: string): NormalizedSearchQuery {
 
   for (const tok of tokens) {
     expanded.add(tok);
+    const f = foldIndicTransliteration(tok);
+    if (f && f !== tok.toLowerCase()) expanded.add(f);
   }
 
   const terms = Array.from(expanded).slice(0, 6);
   const cleaned = tokens.join(' ').trim() || terms[0] || original;
-  return { original, cleaned, terms };
+  const folded = foldIndicTransliteration(cleaned);
+  return { original, cleaned, terms, folded };
 }

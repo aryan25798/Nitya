@@ -144,7 +144,7 @@ export default function FestivalsPage() {
       </div>
 
       {/* Underline Category Tabs */}
-      <div className="flex items-center gap-6 overflow-x-auto border-b border-border-subtle">
+      <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-border-subtle -mx-4 px-4 sm:mx-0 sm:px-0">
         {['all', 'festival', 'ekadashi', 'purnima', 'jayanti', 'pradosh'].map((c) => {
           const active = category === c;
           return (
@@ -155,7 +155,7 @@ export default function FestivalsPage() {
                 setPage(1);
                 setCategory(c);
               }}
-              className={`relative pb-3 text-xs capitalize whitespace-nowrap transition-colors ${
+              className={`relative pb-3 pt-1 min-h-[44px] inline-flex items-center text-xs capitalize whitespace-nowrap transition-colors shrink-0 ${
                 active ? 'text-text-primary font-semibold' : 'text-text-muted hover:text-text-primary'
               }`}
             >

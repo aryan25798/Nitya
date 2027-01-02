@@ -9,6 +9,7 @@ const PUBLIC_PATHS = new Set([
   '/register',
   '/verify-email',
   '/reset-password',
+  '/offline',
   '/privacy',
   '/terms',
   '/manifest.webmanifest',
@@ -17,20 +18,26 @@ const PUBLIC_PATHS = new Set([
   '/icon.svg',
 ]);
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com",
-  "media-src 'self' blob: https:",
-  "worker-src 'self' blob:",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://accounts.google.com",
-].join('; ');
+function buildContentSecurityPolicy(): string {
+  const scriptSrc =
+    process.env.NODE_ENV === 'production'
+      ? "script-src 'self' 'unsafe-inline'"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com",
+    "media-src 'self' blob: https:",
+    "worker-src 'self' blob:",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://accounts.google.com",
+  ].join('; ');
+}
 
 function applySecurityHeaders(response: NextResponse, pathname: string): NextResponse {
   response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -38,7 +45,7 @@ function applySecurityHeaders(response: NextResponse, pathname: string): NextRes
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   response.headers.set('X-DNS-Prefetch-Control', 'off');
-  response.headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  response.headers.set('Content-Security-Policy', buildContentSecurityPolicy());
 
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_INSECURE_COOKIES !== 'true') {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -54,6 +61,8 @@ function applySecurityHeaders(response: NextResponse, pathname: string): NextRes
     pathname.startsWith('/api/nitya') ||
     pathname.startsWith('/api/japamala') ||
     pathname.startsWith('/api/reminders') ||
+    pathname.startsWith('/api/push') ||
+    pathname.startsWith('/api/cron') ||
     pathname.startsWith('/api/search') ||
     pathname.startsWith('/api/user') ||
     pathname.startsWith('/api/sync')
@@ -64,11 +73,16 @@ function applySecurityHeaders(response: NextResponse, pathname: string): NextRes
   return response;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Allow Bearer-authenticated cron webhooks without browser Origin header
+  const isCronWebhook =
+    pathname.startsWith('/api/cron/') &&
+    Boolean(request.headers.get('authorization')?.startsWith('Bearer '));
+
   // Enforce CSRF origin validation on all state-changing API requests
-  if (pathname.startsWith('/api/') && !verifyCsrfOrigin(request)) {
+  if (pathname.startsWith('/api/') && !isCronWebhook && !verifyCsrfOrigin(request)) {
     return applySecurityHeaders(
       NextResponse.json(
         { error: 'Forbidden: cross-origin state-changing request rejected' },
@@ -96,7 +110,7 @@ export function middleware(request: NextRequest) {
     return applySecurityHeaders(NextResponse.next(), pathname);
   }
 
-  // Public auth & legal pages
+  // Public auth, offline shell & legal pages
   if (PUBLIC_PATHS.has(pathname)) {
     return applySecurityHeaders(NextResponse.next(), pathname);
   }

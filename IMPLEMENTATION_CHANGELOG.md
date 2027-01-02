@@ -129,3 +129,39 @@
 
 ### Deliverables Added / Updated
 - `UI_UX_AUDIT.md`, `LAYOUT_AND_COMPOSITION_GUIDELINES.md`, `DESIGN_SYSTEM.md`, `COMPONENT_ALIGNMENT_REPORT.md`, `RESPONSIVE_DESIGN_REPORT.md`, `VISUAL_QA_REPORT.md`, `IMPLEMENTATION_CHANGELOG.md`
+
+
+---
+
+## Prayer Upload, CRUD Reliability & Referential Integrity Upgrade
+
+*Status: Verified locally (`typecheck`, Vitest `88/88`, `next build` `64/64`, Playwright E2E `1/1`, live `/api/health` healthy on Supabase Postgres). Uncommitted — not yet pushed or deployed.*
+
+### Added Files
+- `src/app/api/admin/scriptures/[id]/audio/route.ts` — `GET`/`POST`/`DELETE` CRUD for `audio_assets` with strict HTTPS + extension validation and audit logging.
+- `src/app/api/admin/scriptures/parse-file/route.ts` — Safe UTF-8 `.txt`/`.md`/`.json` multipart/JSON prayer file parser (`2 MB` limit, executable magic-byte rejection, BOM stripping).
+- `src/lib/integrity/orphan-diagnostics.ts` — 7-check read-only orphan diagnostics and audited transactional safe repair preserving `nitya_entries` snapshots.
+- `src/app/api/admin/integrity/route.ts` — RBAC-protected `GET` diagnostics (`Cache-Control: private, no-store`) and `POST` dry-run/audited repair (`settings.manage`).
+- `tests/integration/prayer-upload-crud-integrity.test.ts` — 5 integration tests covering RFC 4180 multiline Devanagari CSV, bulk import/export truthfulness across all 6 entities, mid-transaction rollback, and orphan diagnostics/repair.
+- `tests/e2e/prayer-upload-crud.spec.ts` — Idempotent Playwright E2E test for Superadmin prayer creation, table verification, Integrity Check dialog, and `ConfirmDialog` deletion.
+
+### Modified Files
+- `src/app/api/admin/scriptures/route.ts` — Atomic `db.transaction()` creation with auto-slugify, all 13 categories, raw/structured verses + IAST + 4-language meanings + optional audio, `scriptures.publish` enforcement, PG error mapping (`23505→409`, `23514→400`), and `audio_stats` CTE in `GET`.
+- `src/app/api/admin/scriptures/[id]/route.ts` — Atomic `DELETE` transaction detaching `nitya_entries.scripture_slug = NULL` before cascading scripture deletion (`preservedNityaSnapshots`).
+- `src/app/api/admin/scriptures/[id]/verses/route.ts` — Wrapped `POST` verse + transliteration + 4-language translation upsert in `db.transaction()` with `isValidUuid(id)` and parent check (`404`).
+- `src/lib/bulk/parsers.ts` — Added RFC 4180 `parseCsvRecords()` preserving quoted multi-line Devanagari/Sanskrit prayers and rich prayer fields while keeping required `slug` strict.
+- `src/lib/bulk/engine.ts` — Fixed `festivals`/`puja_guides` export columns, `RETURNING slug` duplicate-skip accounting, transactional rich scripture import, and safe bulk delete snapshot preservation.
+- `src/app/(superadmin)/superadmin/(protected)/scriptures/page.tsx` — Rebuilt Create form (auto-slugify, all 13 categories, file upload, publish toggle, Devanagari prayer text, IAST & meanings, optional audio URL, double-submit lock, error state preservation), added Audio Assets modal and accessible Integrity Check modal (`role="dialog"`, `aria-modal="true"`, labelled close button).
+
+### Deliverable Reports Added
+- `PRAYER_UPLOAD_ROOT_CAUSE_REPORT.md`
+- `DATABASE_RELATIONSHIP_AUDIT.md`
+- `CRUD_RELIABILITY_REPORT.md`
+- `BULK_OPERATIONS_RELIABILITY_REPORT.md`
+- `ORPHAN_DATA_AND_INTEGRITY_REPORT.md`
+- `FILE_UPLOAD_RELIABILITY_REPORT.md`
+- `TRANSACTION_AND_CONCURRENCY_REPORT.md`
+- `SECURITY_AND_AUTHORIZATION_REPORT.md`
+- `PERFORMANCE_OPTIMIZATION_REPORT.md`
+- `END_TO_END_TEST_REPORT.md`
+- `IMPLEMENTATION_CHANGELOG.md` (updated)

@@ -125,27 +125,31 @@ export default function SuperadminDashboardPage() {
         </div>
       </div>
 
-      {/* Unified 4-Column Architectural Telemetry Bar */}
+      {/* Unified 4-Column Architectural Telemetry Bar (2x2 on mobile) */}
       <section
         aria-label="Primary platform metrics"
-        className="border-y border-[#2d2620] bg-[#181411] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#2d2620]"
+        className="border-y border-[#2d2620] bg-[#181411] grid grid-cols-2 lg:grid-cols-4"
       >
-        {primaryTelemetry.map((item) => (
+        {primaryTelemetry.map((item, idx) => (
           <Link
             key={item.label}
             href={item.href}
-            className="group p-6 space-y-2 hover:bg-[#201b17] transition-colors flex flex-col justify-between"
+            className={`group p-4 sm:p-6 space-y-1.5 sm:space-y-2 hover:bg-[#201b17] transition-colors flex flex-col justify-between border-[#2d2620] ${
+              idx % 2 === 1 ? 'border-l' : ''
+            } ${idx >= 2 ? 'border-t lg:border-t-0' : ''} ${
+              idx > 0 ? 'lg:border-l' : 'lg:border-l-0'
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c] group-hover:text-[#d4a853] transition-colors">
+              <span className="text-[10px] uppercase tracking-[0.16em] sm:tracking-[0.2em] text-[#9e8e7c] group-hover:text-[#d4a853] transition-colors">
                 {item.label}
               </span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#6d5f50] group-hover:text-[#d4a853] transition-colors" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#6d5f50] group-hover:text-[#d4a853] transition-colors shrink-0" />
             </div>
-            <p className="font-display text-5xl font-semibold text-[#f2eae0] tabular-nums leading-none pt-1">
+            <p className="font-display text-4xl sm:text-5xl font-semibold text-[#f2eae0] tabular-nums leading-none pt-1">
               {item.value}
             </p>
-            <p className="text-[11px] text-[#8f7f6d]">{item.sub}</p>
+            <p className="text-[11px] text-[#8f7f6d] line-clamp-2">{item.sub}</p>
           </Link>
         ))}
       </section>
@@ -187,7 +191,33 @@ export default function SuperadminDashboardPage() {
               View full ledger →
             </Link>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile Audit Ledger List */}
+          <div className="md:hidden divide-y divide-[#251f1a] border-b border-[#251f1a]">
+            {(data?.recentActivity ?? []).map((a) => (
+              <div key={a.id} className="py-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[#e0b96a] truncate">{a.action}</span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 text-[10px] font-mono uppercase border shrink-0 ${
+                      a.result === 'success'
+                        ? 'border-emerald-700/45 bg-emerald-950/40 text-emerald-300'
+                        : 'border-red-700/45 bg-red-950/40 text-red-300'
+                    }`}
+                  >
+                    {a.result}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9e8e7c]">
+                  <span className="truncate">{a.actor_email || 'system'} • {a.target_entity}</span>
+                  <span className="font-mono text-[10px] text-[#7f7060] tabular-nums">
+                    {new Date(a.created_at).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="text-[10px] uppercase tracking-[0.18em] text-[#857564] border-b border-[#2d2620]">

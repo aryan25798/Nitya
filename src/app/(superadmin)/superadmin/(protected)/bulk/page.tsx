@@ -265,7 +265,76 @@ export default function AdminBulkPage() {
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {/* Mobile Job Record Views */}
+        <div className="md:hidden divide-y divide-slate-800/70">
+          {jobs.map((j) => {
+            const pct = j.total_count > 0 ? Math.round((j.processed_count / j.total_count) * 100) : 0;
+            return (
+              <div key={j.id} className="p-4 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-amber-300 truncate">{j.operation_type}</div>
+                    <div className="text-[11px] text-slate-400">{j.target_entity} • {new Date(j.created_at).toLocaleString()}</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] uppercase shrink-0 ${
+                    j.status === 'completed' ? 'bg-emerald-500/15 text-emerald-300' :
+                    j.status === 'failed' ? 'bg-red-500/15 text-red-300' :
+                    'bg-amber-500/15 text-amber-300'
+                  }`}>
+                    {j.status}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-300 mb-1">
+                    {pct}% ({j.succeeded_count} / {j.failed_count} / {j.skipped_count} of {j.total_count})
+                  </div>
+                  <div className="h-1.5 w-full rounded bg-slate-800 overflow-hidden">
+                    <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {j.status === 'awaiting_approval' && (
+                    <button type="button" onClick={() => jobAction(j.id, 'approve')} className="px-3 min-h-[38px] rounded bg-amber-500 text-slate-950 font-semibold inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                    </button>
+                  )}
+                  {j.status === 'running' && (
+                    <button type="button" onClick={() => jobAction(j.id, 'pause')} className="px-3 min-h-[38px] rounded border border-slate-700 inline-flex items-center gap-1">
+                      <Pause className="w-3.5 h-3.5" /> Pause
+                    </button>
+                  )}
+                  {j.status === 'paused' && (
+                    <button type="button" onClick={() => jobAction(j.id, 'resume')} className="px-3 min-h-[38px] rounded border border-slate-700 inline-flex items-center gap-1">
+                      <Play className="w-3.5 h-3.5" /> Resume
+                    </button>
+                  )}
+                  {j.failed_count > 0 && (
+                    <>
+                      <button type="button" onClick={() => jobAction(j.id, 'retry_failures')} className="px-3 min-h-[38px] rounded border border-amber-500/40 text-amber-300 inline-flex items-center gap-1">
+                        <RotateCcw className="w-3.5 h-3.5" /> Retry
+                      </button>
+                      <a href={`/api/admin/bulk/jobs/${j.id}/failures?download=true&format=csv`} className="px-3 min-h-[38px] rounded border border-red-500/40 text-red-300 inline-flex items-center gap-1">
+                        <Download className="w-3.5 h-3.5" /> Failures CSV
+                      </a>
+                    </>
+                  )}
+                  {(j.status === 'pending' || j.status === 'paused' || j.status === 'awaiting_approval') && (
+                    <button type="button" onClick={() => jobAction(j.id, 'cancel')} className="px-3 min-h-[38px] rounded border border-red-500/40 text-red-300 inline-flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Cancel
+                    </button>
+                  )}
+                  {j.operation_type === 'bulk_export' && j.status === 'completed' && (
+                    <a href={`/api/admin/bulk/jobs/${j.id}/export`} className="px-3 min-h-[38px] rounded bg-emerald-600 text-white inline-flex items-center gap-1">
+                      <Download className="w-3.5 h-3.5" /> Download
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-950/60 text-slate-400 border-b border-slate-800">
               <tr>

@@ -286,7 +286,7 @@ export default function JapamalaPage() {
       type="button"
       onClick={handleCount}
       aria-label={`Count bead. Currently ${bead} of 108.`}
-      className={`relative w-[300px] h-[300px] sm:w-[360px] sm:h-[360px] rounded-full active:scale-[0.985] transition-transform flex flex-col items-center justify-center select-none ${
+      className={`relative w-[min(80vw,320px)] sm:w-[360px] aspect-square rounded-full active:scale-[0.98] transition-transform flex flex-col items-center justify-center select-none touch-manipulation ${
         zenMode
           ? 'bg-[#1b1612] border border-[#d4a853]/30 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.8)]'
           : 'bg-bg-elevated border border-border-subtle shadow-[0_24px_60px_-24px_rgba(29,23,19,0.18)]'
@@ -349,7 +349,7 @@ export default function JapamalaPage() {
       </span>
       <span
         data-testid="japamala-count"
-        className={`font-display text-7xl sm:text-8xl font-semibold leading-none tabular-nums ${
+        className={`font-display text-6xl sm:text-8xl font-semibold leading-none tabular-nums ${
           zenMode ? 'text-[#f5efe6]' : 'text-text-primary'
         }`}
       >
@@ -365,7 +365,7 @@ export default function JapamalaPage() {
 
   if (zenMode) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#130f0c] text-[#f5efe6] flex flex-col items-center justify-center p-6 text-center space-y-8">
+      <div className="fixed inset-0 z-50 bg-[#130f0c] text-[#f5efe6] flex flex-col items-center justify-center p-6 safe-top safe-bottom text-center space-y-6 sm:space-y-8">
         <div className="space-y-1">
           <p className="text-[11px] uppercase tracking-[0.28em] text-[#d4a853]">
             {dict.japamala.eyebrow}
@@ -373,11 +373,11 @@ export default function JapamalaPage() {
           <p className="font-display text-2xl text-[#f5efe6]">{activeMantra}</p>
         </div>
         {malaRing}
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={handleUndo}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
+            className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
           >
             <Undo2 className="w-3.5 h-3.5" /> Undo
           </button>
@@ -385,7 +385,7 @@ export default function JapamalaPage() {
             type="button"
             onClick={() => setSoundOn((v) => !v)}
             aria-label={soundOn ? 'Mute bead chimes' : 'Enable bead chimes'}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
+            className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border border-white/15 text-xs text-[#e0d3c1] hover:border-[#d4a853]"
           >
             {soundOn ? <Volume2 className="w-3.5 h-3.5 text-[#d4a853]" /> : <VolumeX className="w-3.5 h-3.5" />}
             {soundOn ? 'Chime On' : 'Muted'}
@@ -393,7 +393,7 @@ export default function JapamalaPage() {
           <button
             type="button"
             onClick={() => setZenMode(false)}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#d4a853] text-[#161210] text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-5 min-h-[44px] rounded-full bg-[#d4a853] text-[#161210] text-xs font-semibold"
           >
             <Minimize2 className="w-3.5 h-3.5" /> Exit Zen
           </button>
@@ -438,7 +438,7 @@ export default function JapamalaPage() {
             <button
               type="button"
               onClick={handleUndo}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
             >
               <Undo2 className="w-3.5 h-3.5" /> Undo
             </button>
@@ -446,7 +446,7 @@ export default function JapamalaPage() {
               type="button"
               onClick={() => setSoundOn((v) => !v)}
               aria-label={soundOn ? 'Mute bead chimes' : 'Enable bead chimes'}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border border-border-subtle text-xs text-text-secondary hover:text-text-primary hover:border-accent-gold transition-colors"
             >
               {soundOn ? <Volume2 className="w-3.5 h-3.5 text-accent-gold" /> : <VolumeX className="w-3.5 h-3.5" />}
               {soundOn ? 'Chime On' : 'Muted'}
@@ -454,7 +454,7 @@ export default function JapamalaPage() {
             <button
               type="button"
               onClick={handleReset}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border text-xs transition-colors ${
                 confirmReset
                   ? 'border-red-500 bg-red-600 text-white'
                   : 'border-border-subtle text-text-secondary hover:border-accent-primary hover:text-accent-primary'

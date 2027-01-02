@@ -192,8 +192,8 @@ export default function GlobalCompanion() {
   if (isCompanionPage) return null;
 
   const fabBottomClass = hasBottomAudioPlayer
-    ? 'bottom-[156px] sm:bottom-[152px] lg:bottom-24'
-    : 'bottom-[86px] sm:bottom-[86px] lg:bottom-6';
+    ? 'bottom-[calc(11rem+env(safe-area-inset-bottom,0px))] lg:bottom-24'
+    : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6';
 
   const popupBottomClass = hasBottomAudioPlayer
     ? 'sm:bottom-[216px] lg:bottom-[164px]'
@@ -264,7 +264,7 @@ export default function GlobalCompanion() {
           } sm:rounded-2xl sm:border sm:border-border-strong/80 sm:shadow-[0_24px_70px_-15px_rgba(20,14,10,0.42)] sanctuary-enter`}
         >
           {/* Temple Stone Dark Chatbot Header */}
-          <header className="shrink-0 px-3.5 py-2.5 bg-[#1a1410] text-[#f5efe6] flex items-center justify-between gap-2 border-b border-[#d4a853]/25">
+          <header className="shrink-0 px-3.5 py-2.5 safe-top bg-[#1a1410] text-[#f5efe6] flex items-center justify-between gap-2 border-b border-[#d4a853]/25">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-[#241b15] border border-[#d4a853]/40 flex items-center justify-center shrink-0">
                 <GlowingDiyaIcon size={22} />
@@ -292,7 +292,7 @@ export default function GlobalCompanion() {
                 onClick={startNewChat}
                 aria-label="Start new conversation"
                 title="New chat"
-                className="p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors"
+                className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -301,7 +301,7 @@ export default function GlobalCompanion() {
                 onClick={() => setHistoryOpen((v) => !v)}
                 aria-label="Toggle conversation history"
                 title="Past conversations"
-                className={`p-2 rounded-lg transition-colors ${
+                className={`min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg transition-colors flex items-center justify-center ${
                   historyOpen
                     ? 'bg-[#d4a853]/25 text-[#f5efe6]'
                     : 'text-[#d6c7b4] hover:text-white hover:bg-white/10'
@@ -314,7 +314,7 @@ export default function GlobalCompanion() {
                 onClick={closeCompanion}
                 aria-label="Open full-page companion"
                 title="Expand to full page"
-                className="p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors"
+                className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </Link>
@@ -323,7 +323,7 @@ export default function GlobalCompanion() {
                 onClick={closeCompanion}
                 aria-label="Close companion"
                 title="Close"
-                className="p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors"
+                className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 rounded-lg text-[#d6c7b4] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -386,7 +386,7 @@ export default function GlobalCompanion() {
                         key={s}
                         type="button"
                         onClick={() => void sendMessage(s)}
-                        className="px-3 py-2 rounded-xl border border-border-subtle bg-bg-page hover:border-accent-gold text-xs text-text-primary transition-colors text-left"
+                        className="px-3.5 py-2.5 min-h-[44px] rounded-xl border border-border-subtle bg-bg-page hover:border-accent-gold text-xs text-text-primary transition-colors text-left"
                       >
                         {s}
                       </button>
@@ -481,7 +481,7 @@ export default function GlobalCompanion() {
               e.preventDefault();
               void sendMessage(draft);
             }}
-            className="shrink-0 p-3 border-t border-border-subtle bg-bg-elevated"
+            className="shrink-0 p-3 safe-bottom border-t border-border-subtle bg-bg-elevated"
           >
             <div className="flex items-center gap-2 rounded-2xl border border-border-strong/75 bg-bg-page focus-within:border-accent-primary pl-3.5 pr-1.5 py-1.5 transition-colors">
               <input
@@ -490,14 +490,14 @@ export default function GlobalCompanion() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={dict.companion.inputPlaceholder}
                 aria-label={dict.companion.title}
-                className="flex-1 min-w-0 h-9 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+                className="flex-1 min-w-0 h-10 bg-transparent text-base sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
               />
               {loading ? (
                 <button
                   type="button"
                   onClick={cancelActiveRequest}
                   aria-label="Stop response"
-                  className="w-9 h-9 rounded-xl bg-stone text-parchment inline-flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-xl bg-stone text-parchment inline-flex items-center justify-center shrink-0"
                 >
                   <Square className="w-3.5 h-3.5" />
                 </button>
@@ -505,7 +505,7 @@ export default function GlobalCompanion() {
                 <button
                   type="submit"
                   aria-label="Send message"
-                  className="w-9 h-9 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment inline-flex items-center justify-center shrink-0 transition-colors"
+                  className="w-10 h-10 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment inline-flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Send className="w-4 h-4" />
                 </button>

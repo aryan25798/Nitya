@@ -21,6 +21,10 @@ export interface AuthenticatedUser {
   aiLanguage: 'hi' | 'hinglish' | 'en' | 'sa';
   translationLanguage: 'hi' | 'hinglish' | 'en' | 'sa';
   preferredScript: string;
+  city: string;
+  ishtaDevata: string | null;
+  panchangTradition: 'purnimanta' | 'amanta';
+  onboardingCompleted: boolean;
 }
 
 export interface AuthenticatedAdmin {
@@ -70,10 +74,15 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     ai_language: string | null;
     translation_language: string | null;
     preferred_script: string | null;
+    city: string | null;
+    ishta_devata: string | null;
+    panchang_tradition: string | null;
+    onboarding_completed: boolean | null;
   }>(
     `SELECT s.id AS session_id, u.id AS user_id, u.email, p.display_name, u.status,
             u.email_verified, u.auth_provider, u.avatar_url,
-            p.preferred_language, p.ai_language, p.translation_language, p.preferred_script
+            p.preferred_language, p.ai_language, p.translation_language, p.preferred_script,
+            p.city, p.ishta_devata, p.panchang_tradition, p.onboarding_completed
      FROM user_sessions s
      JOIN users u ON u.id = s.user_id
      LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -102,6 +111,10 @@ export async function getUserFromToken(token: string | undefined | null): Promis
     aiLanguage: safeLang(row.ai_language ?? row.preferred_language),
     translationLanguage: safeLang(row.translation_language ?? row.preferred_language),
     preferredScript: row.preferred_script || 'Devanagari',
+    city: row.city || 'New Delhi',
+    ishtaDevata: row.ishta_devata ?? null,
+    panchangTradition: row.panchang_tradition === 'amanta' ? 'amanta' : 'purnimanta',
+    onboardingCompleted: row.onboarding_completed ?? true,
   };
 }
 

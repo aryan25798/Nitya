@@ -58,8 +58,22 @@ export default function AdminPlaylistsPage() {
         className="max-w-md"
       />
 
-      <section className="border border-[#2d2620] bg-[#181411] p-5 overflow-x-auto">
+      <section className="border border-[#2d2620] bg-[#181411] p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-[#f2eae0] mb-3">Playlists ({data.totalPlaylists})</h2>
+        <div className="md:hidden divide-y divide-[#2d2620]">
+          {data.playlists.map((p) => (
+            <div key={p.id} className="py-3 flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="font-medium text-[#f2eae0] truncate">{p.name}</div>
+                <div className="text-[11px] text-[#a69684] truncate">{p.collection_type} • {p.user_email || '—'} • {p.item_count} items</div>
+              </div>
+              <button type="button" onClick={() => setConfirmTarget({ type: 'playlist', id: p.id, name: p.name })} aria-label={`Delete ${p.name}`} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-red-400 shrink-0">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="text-[#a69684] border-b border-[#2d2620]">
             <tr><th className="py-2">Name</th><th className="py-2">Type</th><th className="py-2">Owner</th><th className="py-2">Items</th><th className="py-2">Action</th></tr>
@@ -80,10 +94,25 @@ export default function AdminPlaylistsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
-      <section className="border border-[#2d2620] bg-[#181411] p-5 overflow-x-auto">
+      <section className="border border-[#2d2620] bg-[#181411] p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-[#f2eae0] mb-3">Routines ({data.totalRoutines})</h2>
+        <div className="md:hidden divide-y divide-[#2d2620]">
+          {data.routines.map((r) => (
+            <div key={r.id} className="py-3 flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="font-medium text-[#f2eae0] truncate">{r.name}</div>
+                <div className="text-[11px] text-[#a69684] truncate">{r.schedule_type} • {r.user_email || '—'} • {r.step_count} steps</div>
+              </div>
+              <button type="button" onClick={() => setConfirmTarget({ type: 'routine', id: r.id, name: r.name })} aria-label={`Delete ${r.name}`} className="min-w-[40px] min-h-[40px] flex items-center justify-center text-red-400 shrink-0">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="text-[#a69684] border-b border-[#2d2620]">
             <tr><th className="py-2">Name</th><th className="py-2">Schedule</th><th className="py-2">Owner</th><th className="py-2">Steps</th><th className="py-2">Action</th></tr>
@@ -104,6 +133,7 @@ export default function AdminPlaylistsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       <PaginationBar

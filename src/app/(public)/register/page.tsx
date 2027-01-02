@@ -108,8 +108,8 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 w-full rounded-2xl overflow-hidden border border-border-subtle shadow-[0_28px_80px_-34px_rgba(24,19,16,0.35)]">
-      <section className="lg:col-span-5 sanctuary-slab p-8 sm:p-12 flex flex-col justify-between gap-8 order-2 lg:order-1">
+    <div className="grid grid-cols-1 lg:grid-cols-12 w-full sm:rounded-2xl overflow-hidden sm:border border-border-subtle sm:shadow-[0_28px_80px_-34px_rgba(24,19,16,0.35)]">
+      <section className="lg:col-span-5 sanctuary-slab p-6 sm:p-12 flex flex-col justify-between gap-8 order-2 lg:order-1">
         <div className="space-y-5">
           <p className="text-[11px] uppercase tracking-[0.26em] text-[#d4a853] font-medium">
             {dict.auth.registerEyebrow}
@@ -136,7 +136,7 @@ export default function RegisterPage() {
         </div>
       </section>
 
-      <section className="lg:col-span-7 bg-bg-elevated p-7 sm:p-10 lg:p-12 flex flex-col justify-center order-1 lg:order-2">
+      <section className="lg:col-span-7 bg-bg-elevated px-5 py-8 sm:p-10 lg:p-12 flex flex-col justify-center order-1 lg:order-2">
         <div className="w-full max-w-md mx-auto space-y-6">
           <div className="space-y-1.5">
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-text-primary">

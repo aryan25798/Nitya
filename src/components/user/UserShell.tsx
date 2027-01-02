@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CompanionProvider } from './CompanionContext';
 import GlobalCompanion from './GlobalCompanion';
+import OnboardingWizard from './OnboardingWizard';
 import { useLanguage } from '@/components/i18n/LanguageContext';
 import LanguageSelector from '@/components/i18n/LanguageSelector';
 import BrandMark from '@/components/ui/BrandMark';
@@ -39,6 +40,10 @@ export interface ShellUser {
   preferredLanguage?: AppLanguage;
   aiLanguage?: AppLanguage;
   translationLanguage?: AppLanguage;
+  city?: string;
+  ishtaDevata?: string | null;
+  panchangTradition?: 'purnimanta' | 'amanta';
+  onboardingCompleted?: boolean;
 }
 
 export default function UserShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
@@ -51,6 +56,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(user.onboardingCompleted === false);
   const profileRef = useRef<HTMLDivElement | null>(null);
 
   const primaryNav = [
@@ -201,16 +207,16 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
           </div>
         )}
 
-        {/* Sticky Editorial Masthead — Zero SaaS Left Sidebar */}
-        <header className="sticky top-0 z-40 shrink-0 border-b border-border-subtle/85 bg-bg-page/92 backdrop-blur-md">
-          <div className="w-full max-w-[1440px] mx-auto h-[68px] sm:h-[72px] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+        {/* Sticky Editorial Masthead — Mobile-First Decluttered Top App Bar */}
+        <header className="sticky top-0 z-40 shrink-0 border-b border-border-subtle/85 bg-bg-page/94 backdrop-blur-md safe-top">
+          <div className="w-full max-w-[1440px] mx-auto h-14 sm:h-[68px] px-3 sm:px-5 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
             {/* Left: Menu trigger (below lg) + Pure Typographic BrandMark */}
-            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label={dict.nav.openMenu}
-                className="lg:hidden p-2 -ml-1 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-surface transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0"
+                className="lg:hidden p-2 -ml-1 rounded-full text-text-secondary hover:text-text-primary hover:bg-bg-surface transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -254,7 +260,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
             </nav>
 
             {/* Right: Minimal Utility Cluster + Profile Popover */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <GlobalSearch />
               <div className="hidden md:block">
                 <LanguageSelector variant="compact" ariaLabel={dict.common.languageLabel} />
@@ -264,7 +270,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                 onClick={toggleSeniorMode}
                 aria-label={dict.nav.seniorMode}
                 title={dict.nav.seniorMode}
-                className={`px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-colors min-h-[36px] min-w-[36px] ${
+                className={`hidden sm:inline-flex items-center justify-center px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-colors min-h-[36px] min-w-[36px] ${
                   seniorMode
                     ? 'bg-accent-primary text-parchment border-accent-primary'
                     : 'border-border-subtle/90 bg-transparent text-text-secondary hover:border-accent-gold hover:text-text-primary'
@@ -277,7 +283,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                 onClick={toggleTheme}
                 aria-label={theme === 'day' ? dict.nav.eveningMode : dict.nav.dayMode}
                 title={theme === 'day' ? dict.nav.eveningMode : dict.nav.dayMode}
-                className="p-2 rounded-full border border-border-subtle/90 bg-transparent text-text-secondary hover:border-accent-gold hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+                className="hidden sm:flex p-2 rounded-full border border-border-subtle/90 bg-transparent text-text-secondary hover:border-accent-gold hover:text-text-primary transition-colors min-h-[36px] min-w-[36px] items-center justify-center"
               >
                 {theme === 'day' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-accent-gold" />}
               </button>
@@ -290,9 +296,9 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                   aria-expanded={profileOpen}
                   aria-haspopup="menu"
                   aria-label="Open account menu"
-                  className="inline-flex items-center gap-1.5 pl-1 pr-1.5 sm:pr-2.5 h-9 rounded-full border border-border-subtle/90 bg-bg-elevated/80 hover:border-accent-gold transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 p-1 sm:pr-2.5 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-0 sm:h-9 rounded-full border border-border-subtle/90 bg-bg-elevated/80 hover:border-accent-gold transition-colors"
                 >
-                  <span className="w-7 h-7 rounded-full bg-bg-surface border border-border-strong/60 flex items-center justify-center text-xs font-display font-semibold text-text-primary">
+                  <span className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-bg-surface border border-border-strong/60 flex items-center justify-center text-xs font-display font-semibold text-text-primary">
                     {initial}
                   </span>
                   <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-text-muted" />
@@ -312,7 +318,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                         href="/companion"
                         role="menuitem"
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
+                        className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
                       >
                         <Compass className="w-4 h-4 text-accent-gold" />
                         {dict.nav.companion}
@@ -321,11 +327,29 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                         href="/settings"
                         role="menuitem"
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
+                        className="flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary"
                       >
                         <Settings className="w-4 h-4 text-accent-sandalwood" />
                         {dict.nav.settings}
                       </Link>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={toggleTheme}
+                        className="sm:hidden w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary text-left"
+                      >
+                        {theme === 'day' ? <Moon className="w-4 h-4 text-accent-sandalwood" /> : <Sun className="w-4 h-4 text-accent-gold" />}
+                        {theme === 'day' ? dict.nav.eveningMode : dict.nav.dayMode}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={toggleSeniorMode}
+                        className="sm:hidden w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-lg text-text-secondary hover:bg-bg-surface hover:text-text-primary text-left"
+                      >
+                        <span className="w-4 text-center text-xs font-bold text-accent-sandalwood">A+</span>
+                        {dict.nav.seniorMode} {seniorMode ? '✓' : ''}
+                      </button>
                     </div>
                     <div className="pt-1 border-t border-border-subtle/80">
                       <button
@@ -333,7 +357,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                         role="menuitem"
                         onClick={handleSignOut}
                         disabled={signingOut}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-accent-primary hover:bg-bg-surface text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[44px] rounded-lg text-sm text-accent-primary hover:bg-bg-surface text-left"
                       >
                         <LogOut className="w-4 h-4" />
                         {dict.common.signOut}
@@ -350,8 +374,8 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
         <main
           className={
             isCompanionPage
-              ? 'flex-1 min-h-0 w-full overflow-hidden pb-[74px] lg:pb-0'
-              : 'flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 pb-28 lg:pb-16 sanctuary-enter'
+              ? 'flex-1 min-h-0 w-full overflow-hidden'
+              : 'flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-12 py-5 sm:py-8 lg:py-10 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-16 sanctuary-enter'
           }
         >
           {children}
@@ -387,7 +411,7 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
             />
             <aside
               aria-label="Sanctuary navigation index"
-              className="relative w-80 max-w-[86vw] bg-bg-page border-r border-border-subtle px-6 py-6 flex flex-col gap-6 z-10 overflow-y-auto shadow-panel"
+              className="relative w-80 max-w-[86vw] bg-bg-page border-r border-border-subtle px-5 py-5 safe-top safe-bottom flex flex-col gap-5 z-10 overflow-y-auto shadow-panel"
             >
               <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
                 <BrandMark label={dict.common.brand} tagline="" />
@@ -395,14 +419,36 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
                   type="button"
                   aria-label={dict.nav.closeMenu}
                   onClick={() => setDrawerOpen(false)}
-                  className="p-2 rounded-lg hover:bg-bg-surface text-text-secondary"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-bg-surface text-text-secondary"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="md:hidden">
+              <div className="space-y-3 md:hidden">
                 <LanguageSelector variant="compact" className="w-full justify-between" ariaLabel={dict.common.languageLabel} />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="min-h-[44px] px-3 rounded-full border border-border-subtle bg-bg-surface/60 text-xs font-medium text-text-primary inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    {theme === 'day' ? <Moon className="w-3.5 h-3.5 text-accent-sandalwood shrink-0" /> : <Sun className="w-3.5 h-3.5 text-accent-gold shrink-0" />}
+                    {theme === 'day' ? 'Evening' : 'Day'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSeniorMode}
+                    className={`min-h-[44px] px-3 rounded-full border text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      seniorMode
+                        ? 'bg-accent-primary text-parchment border-accent-primary'
+                        : 'border-border-subtle bg-bg-surface/60 text-text-primary'
+                    }`}
+                  >
+                    <span className="font-bold">A+</span>
+                    Large Text
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col gap-6 flex-1">
@@ -462,35 +508,55 @@ export default function UserShell({ user, children }: { user: ShellUser; childre
           </div>
         )}
 
-        {/* Mobile Floating Frosted-Glass Pill Bottom Dock */}
-        <nav
-          aria-label="Mobile navigation"
-          className="lg:hidden fixed bottom-3 inset-x-3 z-40 rounded-2xl border border-border-subtle/90 bg-bg-elevated/92 backdrop-blur-lg shadow-panel grid grid-cols-5 h-[62px] px-1"
-        >
-          {mobileBottom.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === '/'
-                ? pathname === '/'
-                : pathname.startsWith(item.href) ||
-                  (item.href === '/library' && pathname.startsWith('/reader'));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-[0.02em] min-h-[44px] rounded-xl transition-colors ${
-                  active ? 'text-accent-primary font-semibold' : 'text-text-muted hover:text-text-primary'
-                }`}
-              >
-                <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.1 : 1.75} />
-                <span className="truncate max-w-[58px]">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Edge-to-Edge Native Frosted Bottom Navigation Bar (hidden on /companion for mobile keyboard space) */}
+        {!isCompanionPage && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border-subtle/90 bg-bg-elevated/95 backdrop-blur-lg safe-bottom"
+          >
+            <div className="grid grid-cols-5 h-[58px]">
+              {mobileBottom.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === '/'
+                    ? pathname === '/'
+                    : pathname.startsWith(item.href) ||
+                      (item.href === '/library' && pathname.startsWith('/reader'));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] tracking-[0.01em] min-h-[48px] transition-colors ${
+                      active ? 'text-accent-primary font-semibold' : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-0 w-7 h-[2px] rounded-full bg-accent-primary"
+                      />
+                    )}
+                    <Icon className="w-[19px] h-[19px]" strokeWidth={active ? 2.2 : 1.75} />
+                    <span className="truncate max-w-[62px]">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
 
         {/* Single Global AI Spiritual Companion instance */}
         <GlobalCompanion />
+
+        {/* Calm First-Run Sanctuary Onboarding Wizard (shown only when onboardingCompleted === false) */}
+        {showOnboarding && (
+          <OnboardingWizard
+            initialCity={user.city || 'New Delhi'}
+            initialTradition={user.panchangTradition || 'purnimanta'}
+            initialIshta={user.ishtaDevata ?? null}
+            onClose={() => setShowOnboarding(false)}
+          />
+        )}
       </div>
     </CompanionProvider>
   );

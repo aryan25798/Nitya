@@ -140,13 +140,13 @@ export default function SacredLibraryPage() {
         </div>
       </div>
 
-      {/* Contrasting Guided Journey Folio Strips */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {/* Contrasting Guided Journey Folio Strips (Horizontal snap carousel on mobile) */}
+      <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-2 md:gap-5">
         {JOURNEYS.map((j) => (
           <Link
             key={j.title}
             href={j.href}
-            className={`group rounded-2xl p-6 flex items-center justify-between gap-4 transition-all ${
+            className={`group snap-start shrink-0 w-[84vw] max-w-[340px] md:w-auto md:max-w-none rounded-2xl p-5 sm:p-6 flex items-center justify-between gap-4 transition-all ${
               j.dark
                 ? 'sanctuary-slab hover:border-[#d4a853]/60'
                 : 'bg-bg-surface/80 border border-border-subtle hover:border-accent-gold'
@@ -230,7 +230,7 @@ export default function SacredLibraryPage() {
         </div>
 
         {/* Underline Category Tabs */}
-        <div className="flex items-center gap-6 overflow-x-auto border-b border-border-subtle pb-0">
+        <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-border-subtle pb-0 -mx-4 px-4 sm:mx-0 sm:px-0">
           {CATEGORIES.map((c) => {
             const active = category === c.key;
             return (
@@ -238,7 +238,7 @@ export default function SacredLibraryPage() {
                 key={c.key}
                 type="button"
                 onClick={() => resetToFirstPage(() => setCategory(c.key))}
-                className={`relative pb-3 text-xs tracking-[0.04em] whitespace-nowrap transition-colors ${
+                className={`relative pb-3 pt-1 min-h-[44px] inline-flex items-center text-xs tracking-[0.04em] whitespace-nowrap transition-colors shrink-0 ${
                   active ? 'text-text-primary font-semibold' : 'text-text-muted hover:text-text-primary'
                 }`}
               >

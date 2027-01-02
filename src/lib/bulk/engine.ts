@@ -48,9 +48,9 @@ function safeExportColumnsFor(entity: BulkTargetEntity): string {
     case 'scriptures':
       return 'id, slug, title, subtitle, category, deity, original_language, summary, copyright_info, verification_status, publication_status, version, content_version, is_featured, created_at, updated_at';
     case 'festivals':
-      return 'id, slug, name, category, event_date, lunar_tithi, significance, publication_status, created_at, updated_at';
+      return 'id, slug, name, category, festival_date, tithi_name, description, publication_status, created_at, updated_at';
     case 'puja_guides':
-      return 'id, slug, title, deity, duration_minutes, difficulty, summary, publication_status, created_at, updated_at';
+      return 'id, slug, title, deity, duration_minutes, difficulty, overview, publication_status, created_at, updated_at';
     case 'playlists':
       return 'id, user_id, name, description, collection_type, is_favourite, created_at, updated_at';
     case 'routines':
@@ -403,7 +403,11 @@ export async function processBulkJob(
     const canFastBatchImport =
       (job.operation_type === 'bulk_import' || job.operation_type === 'bulk_create') &&
       job.target_entity === 'scriptures' &&
-      !options.simulateFailIndexes;
+      !options.simulateFailIndexes &&
+      itemsRes.rows.every((it) => {
+        const p = it.input_payload ?? {};
+        return !p.original_text && !Array.isArray(p.verses);
+      });
 
     if (canFastBatchImport) {
       const validItems = itemsRes.rows.filter((it) => {
@@ -418,7 +422,7 @@ export async function processBulkJob(
             const p = it.input_payload ?? {};
             const base = params.length;
             valsSql.push(
-              `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, 'draft', 'draft')`
+              `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10})`
             );
             params.push(
               newId(),
@@ -428,21 +432,40 @@ export async function processBulkJob(
               String(p.category || 'other'),
               p.deity ?? null,
               String(p.original_language || 'Sanskrit'),
-              p.summary ?? null
+              p.summary ?? null,
+              String(p.verification_status || 'draft'),
+              String(p.publication_status || 'draft')
             );
           }
-          await db.query(
+          const insRes = await db.query<{ slug: string }>(
             `INSERT INTO scriptures (id, slug, title, subtitle, category, deity, original_language, summary, verification_status, publication_status)
              VALUES ${valsSql.join(', ')}
-             ON CONFLICT (slug) DO NOTHING`,
+             ON CONFLICT (slug) DO NOTHING
+             RETURNING slug`,
             params
           );
-          const itemIds = validItems.map((it) => it.id);
-          await db.query(
-            `UPDATE bulk_job_items SET status = 'succeeded', attempt_count = attempt_count + 1, error_message = NULL, processed_at = NOW()
-             WHERE id = ANY($1::uuid[])`,
-            [itemIds]
-          );
+          const insertedSlugs = new Set(insRes.rows.map((r) => r.slug.toLowerCase()));
+          const succeededIds: string[] = [];
+          const skippedIds: string[] = [];
+          for (const it of validItems) {
+            const slug = String((it.input_payload ?? {}).slug || '').trim().toLowerCase();
+            if (insertedSlugs.has(slug)) succeededIds.push(it.id);
+            else skippedIds.push(it.id);
+          }
+          if (succeededIds.length > 0) {
+            await db.query(
+              `UPDATE bulk_job_items SET status = 'succeeded', attempt_count = attempt_count + 1, error_message = NULL, processed_at = NOW()
+               WHERE id = ANY($1::uuid[])`,
+              [succeededIds]
+            );
+          }
+          if (skippedIds.length > 0) {
+            await db.query(
+              `UPDATE bulk_job_items SET status = 'skipped', attempt_count = attempt_count + 1, error_message = 'Duplicate slug', processed_at = NOW()
+               WHERE id = ANY($1::uuid[])`,
+              [skippedIds]
+            );
+          }
           lastOffset = validItems[validItems.length - 1]!.item_index + 1;
           // Recompute checkpoint and move to next chunk
           await db.query(
@@ -481,13 +504,78 @@ export async function processBulkJob(
           if (job.target_entity === 'scriptures') {
             const cat = String(p.category || 'other');
             const lang = String(p.original_language || 'Sanskrit');
-            const ins = await db.query(
-              `INSERT INTO scriptures (id, slug, title, subtitle, category, deity, original_language, summary, verification_status, publication_status)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'draft','draft')
-               ON CONFLICT (slug) DO NOTHING`,
-              [newId(), slug, title, p.subtitle ?? null, cat, p.deity ?? null, lang, p.summary ?? null]
-            );
-            if (ins.rowCount === 0) {
+            const pubStatus = String(p.publication_status || 'draft');
+            const verifStatus = String(p.verification_status || (pubStatus === 'published' ? 'published' : 'draft'));
+            const copyrightInfo = String(p.copyright_info || 'Public Domain / Traditional Heritage');
+            const durationMinutes = Number.isFinite(Number(p.duration_minutes)) ? Number(p.duration_minutes) : 5;
+            const scriptureId = newId();
+            let inserted = false;
+
+            await db.transaction(async (tx) => {
+              const ins = await tx.query<{ id: string }>(
+                `INSERT INTO scriptures (id, slug, title, subtitle, category, deity, original_language, summary, copyright_info, duration_minutes, verification_status, publication_status)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                 ON CONFLICT (slug) DO NOTHING
+                 RETURNING id`,
+                [scriptureId, slug, title, p.subtitle ?? null, cat, p.deity ?? null, lang, p.summary ?? null, copyrightInfo, durationMinutes, verifStatus, pubStatus]
+              );
+              if (!ins.rows[0]) return;
+              inserted = true;
+
+              const versesArr = Array.isArray(p.verses)
+                ? (p.verses as Array<Record<string, unknown>>)
+                : p.original_text
+                  ? [
+                      {
+                        verseNumber: 1,
+                        originalText: String(p.original_text),
+                        iast: p.transliteration ? String(p.transliteration) : undefined,
+                        meaningEn: p.meaning_en ? String(p.meaning_en) : undefined,
+                        meaningHi: p.meaning_hi ? String(p.meaning_hi) : undefined,
+                        meaningHinglish: p.meaning_hinglish ? String(p.meaning_hinglish) : undefined,
+                        meaningSa: p.meaning_sa ? String(p.meaning_sa) : undefined,
+                      },
+                    ]
+                  : [];
+
+              for (let vi = 0; vi < versesArr.length; vi++) {
+                const v = versesArr[vi]!;
+                const vText = String(v.originalText || v.original_text || '').trim();
+                if (!vText) continue;
+                const vId = newId();
+                const vNum = Number.isInteger(v.verseNumber) ? Number(v.verseNumber) : vi + 1;
+                await tx.query(
+                  `INSERT INTO scripture_verses (id, scripture_id, verse_number, section_title, original_text, provenance)
+                   VALUES ($1,$2,$3,$4,$5,'editorial_reviewed')`,
+                  [vId, scriptureId, vNum, v.sectionTitle ? String(v.sectionTitle) : null, vText]
+                );
+                const iast = v.iast ? String(v.iast).trim() : '';
+                if (iast) {
+                  await tx.query(
+                    `INSERT INTO transliterations (id, verse_id, script_code, transliterated_text, standard, is_verified)
+                     VALUES ($1,$2,'latin_iast',$3,'IAST',TRUE)`,
+                    [newId(), vId, iast]
+                  );
+                }
+                const trs: Array<[string, unknown]> = [
+                  ['en', v.meaningEn ?? v.meaning_en],
+                  ['hi', v.meaningHi ?? v.meaning_hi],
+                  ['hinglish', v.meaningHinglish ?? v.meaning_hinglish],
+                  ['sa', v.meaningSa ?? v.meaning_sa],
+                ];
+                for (const [lc, txt] of trs) {
+                  if (typeof txt === 'string' && txt.trim()) {
+                    await tx.query(
+                      `INSERT INTO translations (id, verse_id, language_code, full_meaning, provenance)
+                       VALUES ($1,$2,$3,$4,'editorial_reviewed')`,
+                      [newId(), vId, lc, txt.trim()]
+                    );
+                  }
+                }
+              }
+            });
+
+            if (!inserted) {
               await db.query(
                 `UPDATE bulk_job_items SET status = 'skipped', attempt_count = attempt_count + 1, error_message = 'Duplicate slug', processed_at = NOW() WHERE id = $1`,
                 [item.id]
@@ -521,7 +609,20 @@ export async function processBulkJob(
               await db.query(`UPDATE ${table} SET publication_status = 'draft', updated_at = NOW() WHERE id = $1`, [tid]);
               break;
             case 'bulk_delete':
-              await db.query(`DELETE FROM ${table} WHERE id = $1`, [tid]);
+              if (job.target_entity === 'scriptures') {
+                await db.transaction(async (tx) => {
+                  const sc = await tx.query<{ slug: string }>('SELECT slug FROM scriptures WHERE id = $1 LIMIT 1', [tid]);
+                  if (sc.rows[0]) {
+                    await tx.query(
+                      'UPDATE nitya_entries SET scripture_slug = NULL, updated_at = NOW() WHERE scripture_slug = $1',
+                      [sc.rows[0].slug]
+                    );
+                  }
+                  await tx.query('DELETE FROM scriptures WHERE id = $1', [tid]);
+                });
+              } else {
+                await db.query(`DELETE FROM ${table} WHERE id = $1`, [tid]);
+              }
               break;
             case 'bulk_category':
               if (job.payload.category) {

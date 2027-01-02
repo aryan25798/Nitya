@@ -102,9 +102,9 @@ function LoginForm() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 w-full rounded-2xl overflow-hidden border border-border-subtle shadow-[0_28px_80px_-34px_rgba(24,19,16,0.35)]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 w-full sm:rounded-2xl overflow-hidden sm:border border-border-subtle sm:shadow-[0_28px_80px_-34px_rgba(24,19,16,0.35)]">
       {/* Left Sculptural Temple Stone Sanctuary Panel */}
-      <section className="lg:col-span-7 sanctuary-slab p-8 sm:p-12 lg:p-14 flex flex-col justify-between gap-10 order-2 lg:order-1">
+      <section className="lg:col-span-7 sanctuary-slab p-6 sm:p-12 lg:p-14 flex flex-col justify-between gap-8 sm:gap-10 order-2 lg:order-1">
         <div className="space-y-6">
           <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.26em] text-[#d4a853] font-medium">
             <span aria-hidden="true" className="w-6 h-px bg-[#d4a853]/70" />
@@ -153,7 +153,7 @@ function LoginForm() {
       </section>
 
       {/* Right Warm Ivory Editorial Sign-In Surface */}
-      <section className="lg:col-span-5 bg-bg-elevated p-7 sm:p-10 lg:p-12 flex flex-col justify-center order-1 lg:order-2">
+      <section className="lg:col-span-5 bg-bg-elevated px-5 py-8 sm:p-10 lg:p-12 flex flex-col justify-center order-1 lg:order-2">
         <div className="w-full max-w-sm mx-auto space-y-6">
           <div className="space-y-1.5">
             <p className="editorial-eyebrow">{dict.common.tagline}</p>
@@ -223,7 +223,7 @@ function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full h-11 px-0 bg-transparent border-b border-border-strong focus:border-accent-primary focus:outline-none text-sm text-text-primary placeholder:text-text-muted/65 transition-colors"
+                className="w-full h-12 sm:h-11 px-0 bg-transparent border-b border-border-strong focus:border-accent-primary focus:outline-none text-base sm:text-sm text-text-primary placeholder:text-text-muted/65 transition-colors"
               />
             </div>
 

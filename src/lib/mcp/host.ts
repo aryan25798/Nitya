@@ -49,6 +49,65 @@ export async function getEnabledToolDefinitions(actor: ActorContext): Promise<AI
   }));
 }
 
+/**
+ * Dynamically subsets MCP tool schemas per turn based on the user's message
+ * and current UI page context so we avoid sending all 37 JSON schemas every turn
+ * (~40–65% fewer prompt tokens on focused queries while preserving broad-intent coverage).
+ */
+export async function selectToolDefinitionsForTurn(
+  actor: ActorContext,
+  options: { message: string; page?: string }
+): Promise<AIToolDefinition[]> {
+  const all = await getEnabledToolDefinitions(actor);
+  const q = options.message.toLowerCase();
+  const domains = new Set<McpDomain>(['scripture', 'personal_library']);
+
+  // Broad routine / planning queries receive all enabled domains
+  const isBroad =
+    /\b(routine|schedule|plan|daily|morning|evening|sadhana|everything|help|guide)\b/i.test(q) ||
+    /(दैनिक|नियम|साधना|दिनचर्या|योजना|नित्य)/.test(options.message);
+
+  if (isBroad) return all;
+
+  if (
+    options.page === 'panchang' ||
+    options.page === 'festivals' ||
+    /\b(panchang|tithi|nakshatra|yoga|karana|rahu|abhijit|muhurat|ekadashi|festival|vrat|diwali|shivratri|navratri|purnima|amavasya|sunrise|sunset)\b/i.test(q) ||
+    /(पंचांग|पञ्चाङ्ग|तिथि|नक्षत्र|मुहूर्त|राहुकाल|एकादशी|पर्व|व्रत|दीपावली|शिवरात्रि|नवरात्रि)/.test(options.message)
+  ) {
+    domains.add('panchang');
+  }
+
+  if (
+    options.page === 'puja' ||
+    /\b(puja|pooja|vidhi|samagri|aarti|ritual|havan|rudrabhishek|satyanarayan|offering)\b/i.test(q) ||
+    /(पूजा|विधि|सामग्री|आरती|हवन|रुद्राभिषेक|सत्यनारायण)/.test(options.message)
+  ) {
+    domains.add('puja');
+  }
+
+  if (
+    options.page === 'japamala' ||
+    /\b(japa|japamala|mala|bead|chant|count|108|goal|streak)\b/i.test(q) ||
+    /(जप|जपमाला|माला|मनका|संकल्प)/.test(options.message)
+  ) {
+    domains.add('japamala');
+  }
+
+  if (
+    options.page === 'settings' ||
+    /\b(remind|reminder|alarm|notify|notification|alert|time)\b/i.test(q) ||
+    /(रिमाइंडर|अलार्म|सूचना|समय|स्मरण)/.test(options.message)
+  ) {
+    domains.add('reminder');
+  }
+
+  return all.filter((def) => {
+    const meta = TOOL_BY_NAME.get(def.name);
+    return meta ? domains.has(meta.domain) : true;
+  });
+}
+
 function buildDomainServer(domain: McpDomain, actor: ActorContext): McpServer {
   switch (domain) {
     case 'scripture':

@@ -259,7 +259,7 @@ export default function CompanionPage() {
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Open chat history"
-              className="lg:hidden p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-surface transition-colors"
+              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-surface transition-colors"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
@@ -405,7 +405,7 @@ export default function CompanionPage() {
         </div>
 
         {/* Always-Visible Pinned Bottom Composer */}
-        <div className="shrink-0 border-t border-border-subtle/75 bg-bg-page/95 px-4 sm:px-6 py-2.5 sm:py-3">
+        <div className="shrink-0 border-t border-border-subtle/75 bg-bg-page/95 px-3 sm:px-6 py-2.5 sm:py-3 safe-bottom">
           <div className="max-w-3xl mx-auto space-y-1">
             <form
               onSubmit={(e) => {
@@ -420,14 +420,14 @@ export default function CompanionPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={dict.companion.fullInputPlaceholder}
                 aria-label={dict.companion.title}
-                className="flex-1 min-w-0 h-10 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+                className="flex-1 min-w-0 h-11 bg-transparent text-base sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
               />
               {loading ? (
                 <button
                   type="button"
                   onClick={cancelActiveRequest}
                   aria-label={dict.common.stop}
-                  className="h-9 px-3.5 rounded-xl bg-stone text-parchment inline-flex items-center gap-1.5 text-xs font-medium shrink-0"
+                  className="h-10 px-3.5 rounded-xl bg-stone text-parchment inline-flex items-center gap-1.5 text-xs font-medium shrink-0"
                 >
                   <Square className="w-3.5 h-3.5" /> {dict.common.stop}
                 </button>
@@ -435,7 +435,7 @@ export default function CompanionPage() {
                 <button
                   type="submit"
                   aria-label="Send message"
-                  className="h-9 w-9 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment inline-flex items-center justify-center shrink-0 transition-colors"
+                  className="h-10 w-10 rounded-xl bg-accent-primary hover:bg-accent-primary-hover text-parchment inline-flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Send className="w-4 h-4" />
                 </button>

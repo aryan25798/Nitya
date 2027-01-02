@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'nityadham-v3';
-const STATIC_ASSETS = ['/manifest.webmanifest', '/icons/diya.svg'];
+const CACHE_VERSION = 'nityadham-v4';
+const STATIC_ASSETS = ['/manifest.webmanifest', '/icons/diya.svg', '/offline'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,16 +24,23 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Strict auth privacy: NEVER cache HTML navigations, Superadmin, or ANY API endpoint in Cache Storage
-  if (
-    req.mode === 'navigate' ||
-    url.pathname.startsWith('/superadmin') ||
-    url.pathname.startsWith('/api/')
-  ) {
+  // Strict privacy: NEVER cache Superadmin or ANY API endpoint in Cache Storage
+  if (url.pathname.startsWith('/superadmin') || url.pathname.startsWith('/api/')) {
     return;
   }
 
-  // Only cache static immutable assets
+  // Network-first navigation with zero-PII /offline sanctuary shell fallback
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(async () => {
+        const cachedShell = await caches.match('/offline');
+        return cachedShell || new Response('Offline — please reconnect.', { status: 503 });
+      })
+    );
+    return;
+  }
+
+  // Cache static immutable assets
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
@@ -54,4 +61,51 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// Web Push notification handler (tickle fetch from authenticated /api/push/subscribe)
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      let title = 'NityaDham Sadhana Reminder';
+      let body = 'Take a peaceful moment for your daily prayer.';
+      let href = '/nitya';
+      try {
+        const res = await fetch('/api/push/subscribe', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          const latest = Array.isArray(data.notifications) ? data.notifications[0] : null;
+          if (latest) {
+            title = latest.title || title;
+            body = latest.body || body;
+            href = latest.href || href;
+          }
+        }
+      } catch {
+        // Use serene default text when offline
+      }
+      await self.registration.showNotification(title, {
+        body,
+        icon: '/icons/diya.svg',
+        badge: '/icons/diya.svg',
+        data: { href },
+      });
+    })()
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetHref = (event.notification.data && event.notification.data.href) || '/nitya';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(targetHref);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetHref);
+    })
+  );
 });

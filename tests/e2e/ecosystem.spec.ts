@@ -88,7 +88,7 @@ test.describe('Superadmin Portal E2E Journeys', () => {
     // Scriptures page — navigate via sidebar link inside SPA first and verify URL + content
     await page.getByRole('link', { name: 'Scriptures', exact: true }).click();
     await expect(page).toHaveURL(/\/superadmin\/scriptures/);
-    await expect(page.getByText('Scriptures Management')).toBeVisible();
+    await expect(page.getByText('Scriptures & Prayers Management')).toBeVisible();
     await expect(page.getByRole('table').getByText('Hanuman Chalisa')).toBeVisible();
 
     // Bulk CRUD Wizard dry-run

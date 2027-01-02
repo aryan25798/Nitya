@@ -3,7 +3,7 @@ import { newId } from '@/lib/security/password';
 import { detectPromptInjection, redactSecrets, sanitizeSlug, sanitizeText } from '@/lib/security/sanitize';
 import { resolveAIProviders } from '@/lib/ai/router';
 import type { AIMessage } from '@/lib/ai/types';
-import { executeMcpTool, getEnabledToolDefinitions } from '@/lib/mcp/host';
+import { executeMcpTool, selectToolDefinitionsForTurn } from '@/lib/mcp/host';
 import type { ActorContext } from '@/lib/mcp/types';
 import { normalizeLanguage, type AppLanguage } from '@/lib/i18n/types';
 
@@ -62,6 +62,7 @@ export interface ChatTurnInput {
   pageContext?: CompanionPageContext;
   actor: ActorContext;
   signal?: AbortSignal;
+  onTextDelta?: (delta: string) => void;
 }
 
 const SYSTEM_PROMPT = `You are NityaDham's serene, warm, intelligent AI Spiritual Companion inside a verified Digital Pooja Ghar.
@@ -632,6 +633,10 @@ export async function runCompanionTurn(input: ChatTurnInput): Promise<{
       [conversationId, activeLanguage]
     );
 
+    if (input.onTextDelta) {
+      input.onTextDelta(fallbackMsg);
+    }
+
     return {
       conversationId,
       blocked: false,
@@ -640,7 +645,10 @@ export async function runCompanionTurn(input: ChatTurnInput): Promise<{
     };
   }
 
-  const tools = await getEnabledToolDefinitions(input.actor);
+  const tools = await selectToolDefinitionsForTurn(input.actor, {
+    message: cleanMessage,
+    page: input.pageContext?.page,
+  });
   let activeProvider = resolved.primary;
 
   // Multi-round MCP tool loop (up to 6 tool rounds for discover -> fetch -> save workflows)
@@ -739,24 +747,52 @@ export async function runCompanionTurn(input: ChatTurnInput): Promise<{
     }
   }
 
-  // Guaranteed final synthesis turn if the model returned empty content after tool calls
+  // Guaranteed final synthesis turn (streamed live when onTextDelta is supplied!)
   if (!finalContent.trim()) {
-    const synth = await activeProvider.generateResponse({
-      messages: [
-        ...workingMessages,
-        {
-          role: 'system',
-          content:
-            'Synthesize a warm, readable, natural-language answer for the devotee using ONLY the verified data retrieved above. Do NOT output raw JSON, tool names, or status codes.',
-        },
-      ],
-      tools: undefined,
-      signal: input.signal,
-    });
-    finalContent = synth.content || 'I found verified details in our archive, though I could not compose a full summary just now. Please tap the linked resource below.';
-    totalUsage.promptTokens += synth.usage.promptTokens;
-    totalUsage.completionTokens += synth.usage.completionTokens;
-    totalUsage.totalTokens += synth.usage.totalTokens;
+    const synthMessages: AIMessage[] = [
+      ...workingMessages,
+      {
+        role: 'system',
+        content:
+          'Synthesize a warm, readable, natural-language answer for the devotee using ONLY the verified data retrieved above. Do NOT output raw JSON, tool names, or status codes.',
+      },
+    ];
+    if (input.onTextDelta && typeof activeProvider.streamResponse === 'function') {
+      try {
+        for await (const chunk of activeProvider.streamResponse({
+          messages: synthMessages,
+          tools: undefined,
+          signal: input.signal,
+        })) {
+          if (chunk.type === 'text' && chunk.delta) {
+            finalContent += chunk.delta;
+            input.onTextDelta(chunk.delta);
+          } else if (chunk.type === 'usage') {
+            totalUsage.promptTokens += chunk.usage.promptTokens;
+            totalUsage.completionTokens += chunk.usage.completionTokens;
+            totalUsage.totalTokens += chunk.usage.totalTokens;
+          }
+        }
+      } catch {
+        // Fallback to non-streaming synthesis if provider stream interrupted
+      }
+    }
+    if (!finalContent.trim()) {
+      const synth = await activeProvider.generateResponse({
+        messages: synthMessages,
+        tools: undefined,
+        signal: input.signal,
+      });
+      finalContent =
+        synth.content ||
+        'I found verified details in our archive, though I could not compose a full summary just now. Please tap the linked resource below.';
+      totalUsage.promptTokens += synth.usage.promptTokens;
+      totalUsage.completionTokens += synth.usage.completionTokens;
+      totalUsage.totalTokens += synth.usage.totalTokens;
+      if (input.onTextDelta) input.onTextDelta(finalContent);
+    }
+  } else if (input.onTextDelta) {
+    input.onTextDelta(finalContent);
   }
 
   const latencyMs = Date.now() - startedAt;

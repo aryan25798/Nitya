@@ -201,11 +201,11 @@ export default function PanchangPage() {
         </div>
       </div>
 
-      {/* Interactive 7-Day Lunar Week Strip (Zero Cards) */}
+      {/* Interactive 7-Day Lunar Week Strip (Scroll-snappable on mobile, 7-col grid on sm+) */}
       {weekDays.length > 0 && (
         <nav
           aria-label="Select day of week"
-          className="grid grid-cols-7 border-b border-border-subtle divide-x divide-border-subtle/50 overflow-x-auto"
+          className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory sm:grid sm:grid-cols-7 border-b border-border-subtle divide-x divide-border-subtle/50 -mx-4 px-4 sm:mx-0 sm:px-0"
         >
           {weekDays.map((d) => {
             const active = d.iso === date;
@@ -214,7 +214,7 @@ export default function PanchangPage() {
                 key={d.iso}
                 type="button"
                 onClick={() => setDate(d.iso)}
-                className={`relative py-3 px-1 flex flex-col items-center gap-0.5 transition-colors ${
+                className={`relative snap-center shrink-0 min-w-[56px] sm:min-w-0 min-h-[60px] py-3 px-2 sm:px-1 flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   active
                     ? 'text-text-primary bg-bg-surface/65'
                     : 'text-text-muted hover:text-text-primary hover:bg-bg-surface/30'
@@ -276,14 +276,14 @@ export default function PanchangPage() {
             </div>
 
             {/* Solar Horizon Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center">
-              <div className="flex items-center gap-3">
-                <Sunrise className="w-6 h-6 text-[#e09142] shrink-0" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6 items-center">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <Sunrise className="w-5 h-5 sm:w-6 sm:h-6 text-[#e09142] shrink-0" />
                 <div>
                   <span className="block text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">
                     Sunrise
                   </span>
-                  <span className="font-display text-2xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
+                  <span className="font-display text-xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
                     {data.sunrise}
                   </span>
                 </div>
@@ -297,13 +297,13 @@ export default function PanchangPage() {
                 <span className="flex-1 h-px bg-gradient-to-r from-[#c74732]/70 via-[#d4a853]/40 to-[#e09142]/70" />
                 <span className="w-2 h-2 rounded-full bg-[#e06d3d]" />
               </div>
-              <div className="flex items-center gap-3 sm:justify-end">
-                <Sunset className="w-6 h-6 text-[#e06d3d] shrink-0" />
+              <div className="flex items-center gap-2.5 sm:gap-3 justify-end">
+                <Sunset className="w-5 h-5 sm:w-6 sm:h-6 text-[#e06d3d] shrink-0" />
                 <div>
                   <span className="block text-[10px] uppercase tracking-[0.2em] text-[#9e8e7c]">
                     Sunset
                   </span>
-                  <span className="font-display text-2xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
+                  <span className="font-display text-xl sm:text-3xl font-semibold text-[#f5efe6] tabular-nums">
                     {data.sunset}
                   </span>
                 </div>

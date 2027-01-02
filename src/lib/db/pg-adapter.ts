@@ -12,15 +12,22 @@ export class PostgresAdapter implements DbClient {
 
   constructor(connectionString: string) {
     if (!globalThis.__nityadhamPgPool) {
+      const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+      const caRaw = process.env.PG_SSL_CA?.trim();
+      const rejectUnauthorized =
+        process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true' || Boolean(caRaw);
+      const sslConfig = isLocal
+        ? false
+        : caRaw
+          ? { ca: caRaw.replace(/\\n/g, '\n'), rejectUnauthorized: true }
+          : { rejectUnauthorized };
+
       globalThis.__nityadhamPgPool = new Pool({
         connectionString,
-        max: Number(process.env.PG_POOL_MAX || 10),
+        max: Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 5 : 10)),
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
-        ssl:
-          connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
-            ? false
-            : { rejectUnauthorized: false },
+        ssl: sslConfig,
       });
     }
     this.pool = globalThis.__nityadhamPgPool;

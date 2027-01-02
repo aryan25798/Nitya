@@ -1,5 +1,5 @@
 const DB_NAME = 'nityadham_offline_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export type OfflineStoreName =
   | 'scriptures'
@@ -8,6 +8,8 @@ export type OfflineStoreName =
   | 'bookmarks'
   | 'reading_history'
   | 'japamala_sessions'
+  | 'nitya_entries'
+  | 'sankalpas'
   | 'meta';
 
 const STORES: Array<{ name: OfflineStoreName; keyPath: string }> = [
@@ -17,6 +19,8 @@ const STORES: Array<{ name: OfflineStoreName; keyPath: string }> = [
   { name: 'bookmarks', keyPath: 'id' },
   { name: 'reading_history', keyPath: 'scriptureSlug' },
   { name: 'japamala_sessions', keyPath: 'clientSessionId' },
+  { name: 'nitya_entries', keyPath: 'id' },
+  { name: 'sankalpas', keyPath: 'id' },
   { name: 'meta', keyPath: 'key' },
 ];
 

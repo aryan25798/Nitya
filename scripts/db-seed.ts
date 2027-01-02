@@ -326,7 +326,7 @@ async function main() {
         [uid, e2eEmail, e2eHash]
       );
       await db.query(
-        `INSERT INTO user_profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`,
+        `INSERT INTO user_profiles (user_id, display_name, onboarding_completed) VALUES ($1, $2, TRUE) ON CONFLICT (user_id) DO UPDATE SET onboarding_completed = TRUE`,
         [uid, 'E2E Devotee']
       );
     } else {

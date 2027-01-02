@@ -21,6 +21,9 @@ const UpdatePreferencesSchema = z.object({
   dailyMalaGoal: z.number().int().min(1).max(108).optional(),
   hapticsEnabled: z.boolean().optional(),
   city: z.string().min(1).max(80).optional(),
+  ishtaDevata: z.string().max(60).nullable().optional(),
+  panchangTradition: z.enum(['purnimanta', 'amanta']).optional(),
+  onboardingCompleted: z.boolean().optional(),
 });
 
 function setLangCookie(res: NextResponse, lang: AppLanguage) {
@@ -44,6 +47,9 @@ export async function GET() {
     translation_language: AppLanguage;
     preferred_script: string;
     city: string;
+    ishta_devata: string | null;
+    panchang_tradition: 'purnimanta' | 'amanta' | null;
+    onboarding_completed: boolean | null;
     theme: string | null;
     font_size: string | null;
     show_transliteration: boolean | null;
@@ -51,6 +57,7 @@ export async function GET() {
     show_full_meaning: boolean | null;
   }>(
     `SELECT p.preferred_language, p.ai_language, p.translation_language, p.preferred_script, p.city,
+            p.ishta_devata, p.panchang_tradition, p.onboarding_completed,
             pr.theme, pr.font_size, pr.show_transliteration, pr.show_word_meaning, pr.show_full_meaning
      FROM user_profiles p
      LEFT JOIN user_preferences pr ON pr.user_id = p.user_id
@@ -67,6 +74,9 @@ export async function GET() {
       translationLanguage: row?.translation_language ?? user.translationLanguage,
       preferredScript: row?.preferred_script ?? user.preferredScript,
       city: row?.city ?? 'New Delhi',
+      ishtaDevata: row?.ishta_devata ?? null,
+      panchangTradition: row?.panchang_tradition ?? 'purnimanta',
+      onboardingCompleted: row?.onboarding_completed ?? true,
       theme: row?.theme ?? 'day',
       fontSize: row?.font_size ?? 'md',
       showTransliteration: row?.show_transliteration ?? true,
@@ -100,8 +110,11 @@ export async function PATCH(req: Request) {
   const nextDisplayName = d.displayName?.trim() || user.displayName;
   await db.transaction(async (tx) => {
     await tx.query(
-      `INSERT INTO user_profiles (user_id, display_name, preferred_language, ai_language, translation_language, preferred_script, city, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'New Delhi'), NOW())
+      `INSERT INTO user_profiles (
+         user_id, display_name, preferred_language, ai_language, translation_language,
+         preferred_script, city, ishta_devata, panchang_tradition, onboarding_completed, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'New Delhi'), $8, COALESCE($9, 'purnimanta'), COALESCE($10, FALSE), NOW())
        ON CONFLICT (user_id) DO UPDATE SET
          display_name = $2,
          preferred_language = $3,
@@ -109,8 +122,23 @@ export async function PATCH(req: Request) {
          translation_language = $5,
          preferred_script = $6,
          city = COALESCE($7, user_profiles.city),
+         ishta_devata = CASE WHEN $11::boolean THEN $8 ELSE user_profiles.ishta_devata END,
+         panchang_tradition = COALESCE($9, user_profiles.panchang_tradition),
+         onboarding_completed = COALESCE($10, user_profiles.onboarding_completed),
          updated_at = NOW()`,
-      [user.userId, nextDisplayName, nextPreferred, nextAi, nextTrans, nextScript, d.city ?? null]
+      [
+        user.userId,
+        nextDisplayName,
+        nextPreferred,
+        nextAi,
+        nextTrans,
+        nextScript,
+        d.city ?? null,
+        d.ishtaDevata ?? null,
+        d.panchangTradition ?? null,
+        d.onboardingCompleted ?? null,
+        d.ishtaDevata !== undefined,
+      ]
     );
 
     if (

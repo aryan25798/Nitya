@@ -22,6 +22,10 @@ export default async function UserLayout({ children }: { children: React.ReactNo
         preferredLanguage: user.preferredLanguage,
         aiLanguage: user.aiLanguage,
         translationLanguage: user.translationLanguage,
+        city: user.city,
+        ishtaDevata: user.ishtaDevata,
+        panchangTradition: user.panchangTradition,
+        onboardingCompleted: user.onboardingCompleted,
       }}
     >
       {children}

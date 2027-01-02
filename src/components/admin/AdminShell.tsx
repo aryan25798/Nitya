@@ -249,13 +249,13 @@ export default function AdminShell({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 border-b border-[#332b24] bg-[#1a1613]/92 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="min-h-[56px] sm:h-16 border-b border-[#332b24] bg-[#1a1613]/94 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-30 safe-top">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin menu"
-              className="lg:hidden p-2 rounded-lg border border-[#3c3229] bg-[#221d19] text-[#f0e8dc] shrink-0"
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-[#3c3229] bg-[#221d19] text-[#f0e8dc] shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -276,9 +276,49 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto sanctuary-enter">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-8 max-w-[1600px] w-full mx-auto sanctuary-enter">
           {children}
         </main>
+
+        {/* Mobile Superadmin Quick-Nav Bottom Bar */}
+        <nav
+          aria-label="Admin mobile quick navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#332b24] bg-[#1a1613]/95 backdrop-blur-lg safe-bottom"
+        >
+          <div className="grid grid-cols-5 h-[58px]">
+            {[
+              { href: '/superadmin', label: 'Overview', icon: LayoutDashboard, exact: true },
+              { href: '/superadmin/scriptures', label: 'Scriptures', icon: BookOpen, exact: false },
+              { href: '/superadmin/users', label: 'Users', icon: Users, exact: false },
+              { href: '/superadmin/bulk', label: 'Bulk', icon: Database, exact: false },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] min-h-[48px] transition-colors ${
+                    active ? 'text-[#e0b96a] font-semibold' : 'text-[#a69684] hover:text-[#f2eae0]'
+                  }`}
+                >
+                  {active && <span aria-hidden="true" className="absolute top-0 w-7 h-[2px] rounded-full bg-[#d4a853]" />}
+                  <Icon className="w-[18px] h-[18px]" />
+                  <span className="truncate max-w-[60px]">{item.label}</span>
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="More admin sections"
+              className="flex flex-col items-center justify-center gap-0.5 text-[10px] min-h-[48px] text-[#a69684] hover:text-[#f2eae0] transition-colors"
+            >
+              <Menu className="w-[18px] h-[18px]" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

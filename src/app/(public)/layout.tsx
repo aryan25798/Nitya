@@ -10,8 +10,8 @@ export default function PublicSanctuaryLayout({ children }: { children: React.Re
   const { dict } = useLanguage();
   return (
     <div className="pooja-paper-bg min-h-screen flex flex-col text-text-primary">
-      <header className="w-full border-b border-border-subtle/80 bg-bg-page/92 backdrop-blur-md">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
+      <header className="w-full border-b border-border-subtle/80 bg-bg-page/92 backdrop-blur-md safe-top">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-14 sm:h-16 flex items-center justify-between gap-3">
           <Link href="/login" className="shrink-0 min-w-0">
             <span className="sm:hidden">
               <BrandMark label={dict.common.brand} compact />
@@ -41,11 +41,11 @@ export default function PublicSanctuaryLayout({ children }: { children: React.Re
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 flex flex-col justify-center sanctuary-enter">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-0 sm:px-6 lg:px-10 py-0 sm:py-8 lg:py-12 flex flex-col justify-center sanctuary-enter">
         {children}
       </main>
 
-      <footer className="border-t border-border-subtle/80 bg-bg-surface/35 py-6">
+      <footer className="border-t border-border-subtle/80 bg-bg-surface/35 py-5 sm:py-6 safe-bottom">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted">
           <p className="flex items-center gap-3">
             <span className="font-display text-base text-text-primary">{dict.common.brand}</span>

@@ -80,8 +80,22 @@ export default function AdminSecurityPage() {
 
       {msg && <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">{msg}</div>}
 
-      <section className="rounded-xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">
+      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-white mb-3">Administrators</h2>
+        <div className="md:hidden divide-y divide-slate-800">
+          {admins.map((a) => (
+            <div key={a.id} className="py-3 space-y-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-white font-medium truncate">{a.email}</span>
+                <span className="uppercase text-[10px] text-slate-300 shrink-0">{a.status}</span>
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {a.display_name} • <span className="text-amber-300">{a.role_display_name}</span> • MFA {a.mfa_enabled ? 'On' : 'Off'}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="text-slate-400 border-b border-slate-800">
             <tr><th className="py-2">Email</th><th className="py-2">Name</th><th className="py-2">Role</th><th className="py-2">MFA</th><th className="py-2">Status</th></tr>
@@ -98,10 +112,25 @@ export default function AdminSecurityPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
-      <section className="rounded-xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">
+      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
         <h2 className="text-sm font-semibold text-white mb-3">Active Admin Sessions</h2>
+        <div className="md:hidden divide-y divide-slate-800">
+          {sessions.map((s) => (
+            <div key={s.id} className="py-3 flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="text-white truncate">{s.email}</div>
+                <div className="text-[11px] font-mono text-slate-400 truncate">{s.ip_address || '—'} • {new Date(s.expires_at).toLocaleString()}</div>
+              </div>
+              <button type="button" onClick={() => revoke(s.id)} className="px-3 min-h-[38px] rounded border border-red-500/40 text-red-300 text-xs shrink-0">
+                Revoke
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="text-slate-400 border-b border-slate-800">
             <tr><th className="py-2">Admin</th><th className="py-2">IP</th><th className="py-2">Expires</th><th className="py-2">Action</th></tr>
@@ -121,6 +150,7 @@ export default function AdminSecurityPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       <section className="rounded-xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">

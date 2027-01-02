@@ -70,7 +70,26 @@ export default function AdminRemindersPage() {
         </select>
       </div>
 
-      <div className="border border-[#2d2620] bg-[#181411] overflow-x-auto">
+      {/* Mobile Reminder Record Views */}
+      <div className="md:hidden divide-y divide-[#2d2620] border border-[#2d2620] bg-[#181411]">
+        {items.map((r) => (
+          <div key={r.id} className="p-4 flex items-center justify-between gap-3 text-xs">
+            <div className="min-w-0 space-y-1">
+              <div className="font-medium text-[#f2eae0] truncate">{r.title}</div>
+              <div className="text-[11px] text-[#a69684] truncate">
+                <span className="font-mono text-[#e0b96a]">{r.time_of_day}</span> • <span className="uppercase">{r.status}</span> • {r.user_email || '—'}
+              </div>
+            </div>
+            {r.status !== 'cancelled' && (
+              <button type="button" onClick={() => setConfirmCancelId(r.id)} className="px-3 min-h-[38px] border border-red-500/40 text-red-400 inline-flex items-center gap-1 shrink-0">
+                <XCircle className="w-3.5 h-3.5" /> Cancel
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block border border-[#2d2620] bg-[#181411] overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="bg-[#110f0d] text-[#a69684] border-b border-[#2d2620]">
             <tr><th className="p-3">User</th><th className="p-3">Title</th><th className="p-3">Time</th><th className="p-3">Status</th><th className="p-3">Action</th></tr>

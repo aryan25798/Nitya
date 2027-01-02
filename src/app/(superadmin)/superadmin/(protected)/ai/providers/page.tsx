@@ -92,8 +92,24 @@ export default function AdminAiProvidersPage() {
       </section>
 
       {usage.length > 0 && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-white mb-3">Observed Token Usage</h2>
+          <div className="md:hidden divide-y divide-slate-800">
+            {usage.map((u, idx) => (
+              <div key={idx} className="py-3 space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-200 font-medium">{u.provider}</span>
+                  <span className="font-mono text-[11px] text-amber-300">{u.prompt_tokens + u.completion_tokens} tokens</span>
+                </div>
+                <div className="text-[11px] text-slate-400 flex flex-wrap gap-x-3">
+                  <span className="font-mono">{u.model}</span>
+                  <span>{u.request_count} req</span>
+                  <span>{u.avg_latency_ms} ms</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="text-slate-400 border-b border-slate-800">
               <tr><th className="py-2">Provider</th><th className="py-2">Model</th><th className="py-2">Requests</th><th className="py-2">Tokens</th><th className="py-2">Avg Latency</th></tr>
@@ -110,6 +126,7 @@ export default function AdminAiProvidersPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, BookOpen, Sun } from 'lucide-react';
 import { getDb } from '@/lib/db/client';
 import { calculatePanchang } from '@/lib/panchang/calculator';
+import { CITY_PRESETS } from '@/lib/panchang/cities';
 import { getUserSession } from '@/lib/security/session';
 import { getServerLanguage } from '@/lib/i18n/server';
 import { getDictionary } from '@/lib/i18n';
@@ -14,7 +15,17 @@ export default async function UserHomePage() {
   const lang = await getServerLanguage(user?.preferredLanguage);
   const dict = getDictionary(lang);
   const today = new Date().toISOString().slice(0, 10);
-  const panchang = calculatePanchang({ date: today, city: 'New Delhi' });
+  const savedCityName = user?.city || 'New Delhi';
+  const preset =
+    CITY_PRESETS.find((c) => c.name.toLowerCase() === savedCityName.toLowerCase()) ||
+    CITY_PRESETS[0]!;
+  const panchang = calculatePanchang({
+    date: today,
+    city: preset.name,
+    latitude: preset.latitude,
+    longitude: preset.longitude,
+    timezone: preset.timezone,
+  });
 
   let featured: Array<{
     slug: string;
@@ -58,34 +69,34 @@ export default async function UserHomePage() {
   const restFeatured = featured.slice(1);
 
   return (
-    <div className="space-y-16 sm:space-y-20">
+    <div className="space-y-10 sm:space-y-16 lg:space-y-20">
       {/* BAND 1 — Asymmetric Editorial Opening (Zero Boxed Hero Card) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center pt-2">
-        <div className="lg:col-span-7 space-y-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 lg:gap-12 items-center pt-1 sm:pt-2">
+        <div className="lg:col-span-7 space-y-4 sm:space-y-6">
           <PraharHomeStrip />
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-[4.15rem] font-semibold text-text-primary leading-[1.04] tracking-[-0.02em]">
+          <h1 className="font-display text-[2.1rem] leading-[1.08] sm:text-5xl lg:text-[4.15rem] font-semibold text-text-primary sm:leading-[1.04] tracking-[-0.02em]">
             {dict.home.heroTitle}
           </h1>
-          <p className="font-serif text-base sm:text-lg text-text-secondary max-w-xl leading-relaxed">
+          <p className="font-serif text-[15px] sm:text-lg text-text-secondary max-w-xl leading-relaxed">
             {dict.home.heroSubtitle}
           </p>
-          <div className="flex flex-wrap items-center gap-6 pt-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1 sm:pt-2">
             <Link
               href="/library"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-accent-primary hover:bg-accent-primary-hover text-parchment text-sm font-medium transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-accent-primary hover:bg-accent-primary-hover text-parchment text-sm font-medium transition-colors"
             >
               <BookOpen className="w-4 h-4" />
               {dict.home.openLibrary}
             </Link>
             <Link
               href="/japamala"
-              className="text-sm font-medium text-text-primary border-b border-border-strong hover:border-accent-primary pb-0.5 transition-colors"
+              className="min-h-[40px] inline-flex items-center text-sm font-medium text-text-primary border-b border-border-strong hover:border-accent-primary pb-0.5 transition-colors"
             >
               {dict.home.startJapamala}
             </Link>
             <Link
               href="/companion"
-              className="text-sm font-medium text-text-secondary hover:text-accent-primary border-b border-transparent hover:border-accent-gold pb-0.5 transition-colors"
+              className="min-h-[40px] inline-flex items-center text-sm font-medium text-text-secondary hover:text-accent-primary border-b border-transparent hover:border-accent-gold pb-0.5 transition-colors"
             >
               {dict.home.askCompanion}
             </Link>
@@ -93,7 +104,7 @@ export default async function UserHomePage() {
         </div>
 
         {/* Sculptural Deep Temple-Stone Panchang Almanac Plate */}
-        <aside className="lg:col-span-5 sanctuary-slab rounded-2xl p-6 sm:p-7 space-y-5">
+        <aside className="lg:col-span-5 sanctuary-slab rounded-2xl p-5 sm:p-7 space-y-4 sm:space-y-5">
           <div className="flex items-start justify-between gap-3 pb-4 border-b border-white/12">
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#d4a853] font-medium">
@@ -147,28 +158,32 @@ export default async function UserHomePage() {
         </aside>
       </section>
 
-      {/* BAND 2 — Numbered Architectural Index Strip (Zero Card Grid) */}
+      {/* BAND 2 — Numbered Architectural Index Strip (2x2 on mobile, 4-col on desktop) */}
       <section
         aria-label="Core sanctuary practices"
-        className="border-y border-border-subtle grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle"
+        className="border-y border-border-subtle grid grid-cols-2 lg:grid-cols-4"
       >
         {[
           { num: '01', href: '/nitya', title: dict.home.quickNityaTitle, desc: dict.home.quickNityaDesc },
           { num: '02', href: '/puja', title: dict.home.quickPujaTitle, desc: dict.home.quickPujaDesc },
           { num: '03', href: '/festivals', title: dict.home.quickFestivalsTitle, desc: dict.home.quickFestivalsDesc },
           { num: '04', href: '/cards', title: dict.home.quickCardsTitle, desc: dict.home.quickCardsDesc },
-        ].map((item) => (
+        ].map((item, idx) => (
           <Link
             key={item.href}
             href={item.href}
-            className="group py-6 sm:px-6 first:sm:pl-0 last:sm:pr-0 flex flex-col gap-2 hover:bg-bg-surface/40 transition-colors"
+            className={`group p-4 sm:py-6 sm:px-6 lg:first:pl-0 lg:last:pr-0 flex flex-col gap-1.5 sm:gap-2 hover:bg-bg-surface/40 transition-colors border-border-subtle ${
+              idx % 2 === 1 ? 'border-l' : ''
+            } ${idx >= 2 ? 'border-t lg:border-t-0' : ''} ${
+              idx > 0 ? 'lg:border-l' : 'lg:border-l-0'
+            }`}
           >
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] text-accent-gold tracking-wider">{item.num}</span>
-              <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-accent-primary transition-colors" />
+              <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-accent-primary transition-colors shrink-0" />
             </div>
-            <h2 className="font-display text-2xl font-semibold text-text-primary">{item.title}</h2>
-            <p className="text-xs text-text-secondary leading-relaxed">{item.desc}</p>
+            <h2 className="font-display text-lg sm:text-2xl font-semibold text-text-primary leading-tight">{item.title}</h2>
+            <p className="text-[11px] sm:text-xs text-text-secondary leading-relaxed line-clamp-2 sm:line-clamp-none">{item.desc}</p>
           </Link>
         ))}
       </section>

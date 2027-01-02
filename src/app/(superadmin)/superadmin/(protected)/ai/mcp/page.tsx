@@ -125,8 +125,23 @@ export default function AdminMcpPage() {
       </div>
 
       {logs.length > 0 && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-5 overflow-x-auto">
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-white mb-3">Recent MCP Execution Logs</h2>
+          <div className="md:hidden divide-y divide-slate-800">
+            {logs.map((l) => (
+              <div key={l.id} className="py-2.5 space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-amber-300 truncate">{l.tool_name}</span>
+                  <span className="text-[10px] uppercase text-slate-300 shrink-0">{l.status} • {l.duration_ms}ms</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>{l.server_domain}</span>
+                  <span className="text-slate-500">{new Date(l.created_at).toLocaleString()}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="text-slate-400 border-b border-slate-800">
               <tr><th className="py-2">Domain</th><th className="py-2">Tool</th><th className="py-2">Status</th><th className="py-2">Duration</th><th className="py-2">Time</th></tr>
@@ -143,6 +158,7 @@ export default function AdminMcpPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

@@ -164,7 +164,25 @@ export default function AdminPujasPage() {
         </select>
       </div>
 
-      <div className="border border-[#2d2620] bg-[#181411] overflow-x-auto">
+      {/* Mobile Puja Record Views */}
+      <div className="md:hidden divide-y divide-[#2d2620] border border-[#2d2620] bg-[#181411]">
+        {items.map((p) => (
+          <div key={p.id} className="p-4 flex items-center justify-between gap-3 text-xs">
+            <div className="min-w-0 space-y-1">
+              <div className="font-medium text-[#f2eae0] truncate">{p.title}</div>
+              <div className="text-[11px] text-[#a69684]">
+                {p.deity} • {p.duration_minutes} min • <span className="capitalize">{p.difficulty}</span> • {p.step_count} steps
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button type="button" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`} className="min-w-[40px] min-h-[40px] flex items-center justify-center border border-[#3a3027] text-[#cec0af] hover:text-[#d4a853]"><Edit3 className="w-3.5 h-3.5" /></button>
+              <button type="button" onClick={() => setConfirmDeleteId(p.id)} aria-label={`Delete ${p.title}`} className="min-w-[40px] min-h-[40px] flex items-center justify-center border border-red-500/40 text-red-400 hover:text-red-300"><Trash2 className="w-3.5 h-3.5" /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block border border-[#2d2620] bg-[#181411] overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="bg-[#110f0d] text-[#a69684] border-b border-[#2d2620]">
             <tr><th className="p-3">Title</th><th className="p-3">Deity</th><th className="p-3">Duration</th><th className="p-3">Difficulty</th><th className="p-3">Steps</th><th className="p-3">Actions</th></tr>
